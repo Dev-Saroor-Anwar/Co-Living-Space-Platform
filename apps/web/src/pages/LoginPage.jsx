@@ -1,0 +1,136 @@
+import { useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { Badge } from "../components/ui/Badge";
+import { Button } from "../components/ui/Button";
+import { Card } from "../components/ui/Card";
+
+export function LoginPage() {
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  const redirectTo = location.state?.from;
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setError("");
+    setSubmitting(true);
+
+    try {
+      const user = await login(email, password);
+      if (redirectTo) {
+        navigate(redirectTo, { replace: true });
+      } else if (user.role === "admin") {
+        navigate("/admin");
+      } else if (user.role === "owner") {
+        navigate("/owner");
+      } else {
+        navigate("/spaces");
+      }
+    } catch (err) {
+      setError(err.message || "Unable to sign in");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function fillDemo(demoEmail) {
+    setEmail(demoEmail);
+    setPassword("Password@123");
+  }
+
+  return (
+    <div className="mx-auto max-w-md px-4 py-12 sm:px-6">
+      <Card className="p-7 sm:p-8">
+        <Badge tone="purple">Welcome Back</Badge>
+        <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-950">
+          Sign in to CoLiving
+        </h1>
+        <p className="mt-1 text-sm text-slate-500">
+          Access your shared room bookings, roommate matches, or property dashboard.
+        </p>
+
+        {error && (
+          <div className="mt-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-slate-700">
+              Email address
+            </label>
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-slate-900 focus:bg-white"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700">
+              Password
+            </label>
+            <input
+              type="password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Enter your password"
+              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-slate-900 focus:bg-white"
+            />
+          </div>
+
+          <Button type="submit" disabled={submitting} className="w-full" size="lg">
+            {submitting ? "Signing in..." : "Sign in"}
+          </Button>
+        </form>
+
+        <div className="mt-6 border-t border-slate-100 pt-5">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            Demo Accounts (Seed Data)
+          </p>
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => fillDemo("ananya@coliving.local")}
+              className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+            >
+              Tenant
+            </button>
+            <button
+              type="button"
+              onClick={() => fillDemo("arjun.owner@coliving.local")}
+              className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+            >
+              Owner
+            </button>
+            <button
+              type="button"
+              onClick={() => fillDemo("admin@coliving.local")}
+              className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+            >
+              Admin
+            </button>
+          </div>
+        </div>
+
+        <p className="mt-6 text-center text-xs text-slate-500">
+          New here?{" "}
+          <Link to="/register" className="font-semibold text-slate-950 hover:underline">
+            Create an account
+          </Link>
+        </p>
+      </Card>
+    </div>
+  );
+}
