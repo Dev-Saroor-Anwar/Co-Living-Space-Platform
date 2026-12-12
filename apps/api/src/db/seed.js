@@ -1,11 +1,6 @@
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import "../config/env.js";
 import bcrypt from "bcryptjs";
-import dotenv from "dotenv";
 import pool from "./pool.js";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-dotenv.config({ path: path.resolve(__dirname, "../../../../.env") });
 
 async function seed() {
   const existing = await pool.query("SELECT COUNT(*)::int AS count FROM users");
