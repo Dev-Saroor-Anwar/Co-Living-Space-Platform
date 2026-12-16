@@ -3,8 +3,44 @@ import bcrypt from "bcryptjs";
 import pool from "../db/pool.js";
 import { authenticate, signToken } from "../middleware/auth.js";
 import { touchActivity } from "../utils/activity.js";
+import {
+  OTP_MAX_ATTEMPTS,
+  OTP_RESEND_COOLDOWN_SECONDS,
+  OTP_TTL_MINUTES,
+  generateOtp,
+  hashOtp,
+  otpMatches
+} from "../utils/otp.js";
+import { sendVerificationCode } from "../services/mailer.js";
 
 const router = Router();
+
+const PUBLIC_USER_FIELDS =
+  "id, name, email, role, phone, gender, occupation, bio, verification_status, is_active, created_at";
+
+// Creates (or replaces) the user's code and emails it. Returns true if the
+// email went out; a mail failure is logged, not thrown, so the caller can
+// tell the user to press "Resend" instead of failing the whole request.
+async function issueVerificationCode(user) {
+  const code = generateOtp();
+  await pool.query(
+    `INSERT INTO email_verification_codes (user_id, code_hash, expires_at, attempts, last_sent_at)
+     VALUES ($1, $2, NOW() + make_interval(mins => $3), 0, NOW())
+     ON CONFLICT (user_id) DO UPDATE
+       SET code_hash = EXCLUDED.code_hash,
+           expires_at = EXCLUDED.expires_at,
+           attempts = 0,
+           last_sent_at = NOW()`,
+    [user.id, hashOtp(user.id, code), OTP_TTL_MINUTES]
+  );
+  try {
+    await sendVerificationCode({ to: user.email, name: user.name, code });
+    return true;
+  } catch (err) {
+    console.error(`Failed to send verification code to user ${user.id}:`, err.message);
+    return false;
+  }
+}
 
 router.post("/register", async (req, res, next) => {
   try {
@@ -32,7 +68,7 @@ router.post("/register", async (req, res, next) => {
     const result = await pool.query(
       `INSERT INTO users (name, email, password_hash, role, phone, gender, occupation)
        VALUES ($1, $2, $3, $4, $5, $6, $7)
-       RETURNING id, name, email, role, phone, gender, occupation, bio, verification_status, is_active, created_at`,
+       RETURNING ${PUBLIC_USER_FIELDS}`,
       [
         name.trim(),
         normalizedEmail,
@@ -52,9 +88,122 @@ router.post("/register", async (req, res, next) => {
       );
     }
 
-    const token = signToken(user);
+    // No token yet: the account can't be used until the emailed code is entered.
+    const emailSent = await issueVerificationCode(user);
+    return res.status(201).json({
+      requires_verification: true,
+      email: user.email,
+      email_sent: emailSent,
+      message: emailSent
+        ? `We sent a 6-digit code to ${user.email}.`
+        : "Account created, but we couldn't send the code. Press Resend to try again."
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post("/verify-email", async (req, res, next) => {
+  try {
+    const { email, code } = req.body;
+    if (!email || !code) {
+      return res.status(400).json({ message: "Email and code are required" });
+    }
+
+    const result = await pool.query(
+      `SELECT u.id, u.email_verified_at, u.is_active,
+              c.code_hash, c.attempts, c.expires_at < NOW() AS expired
+       FROM users u
+       LEFT JOIN email_verification_codes c ON c.user_id = u.id
+       WHERE u.email = $1`,
+      [String(email).trim().toLowerCase()]
+    );
+    const row = result.rows[0];
+
+    if (!row) {
+      return res.status(400).json({ message: "Invalid or expired code" });
+    }
+    if (row.email_verified_at) {
+      return res.status(400).json({ code: "ALREADY_VERIFIED", message: "This email is already verified. Please sign in." });
+    }
+    if (!row.code_hash || row.expired) {
+      return res.status(400).json({ code: "CODE_EXPIRED", message: "This code has expired. Press Resend to get a new one." });
+    }
+    if (row.attempts >= OTP_MAX_ATTEMPTS) {
+      return res.status(429).json({ code: "TOO_MANY_ATTEMPTS", message: "Too many wrong attempts. Press Resend to get a new code." });
+    }
+
+    if (!otpMatches(row.id, code, row.code_hash)) {
+      const upd = await pool.query(
+        "UPDATE email_verification_codes SET attempts = attempts + 1 WHERE user_id = $1 RETURNING attempts",
+        [row.id]
+      );
+      const left = Math.max(0, OTP_MAX_ATTEMPTS - upd.rows[0].attempts);
+      return res.status(400).json({
+        code: "WRONG_CODE",
+        attempts_left: left,
+        message: left > 0
+          ? `Incorrect code. ${left} attempt${left === 1 ? "" : "s"} left.`
+          : "Incorrect code. Press Resend to get a new code."
+      });
+    }
+
+    if (!row.is_active) {
+      return res.status(403).json({ message: "Account is deactivated. Contact support." });
+    }
+
+    const verified = await pool.query(
+      `UPDATE users SET email_verified_at = NOW() WHERE id = $1 RETURNING ${PUBLIC_USER_FIELDS}`,
+      [row.id]
+    );
+    await pool.query("DELETE FROM email_verification_codes WHERE user_id = $1", [row.id]);
+
+    const user = verified.rows[0];
     touchActivity(user.id);
-    return res.status(201).json({ token, user });
+    return res.json({ token: signToken(user), user });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post("/resend-verification", async (req, res, next) => {
+  try {
+    const { email } = req.body;
+    if (!email) {
+      return res.status(400).json({ message: "Email is required" });
+    }
+
+    // Same reply whether or not the account exists, so this can't be used
+    // to find out which emails are registered.
+    const generic = { message: "If that account needs verification, a new code is on its way." };
+
+    const result = await pool.query(
+      `SELECT u.id, u.name, u.email, u.email_verified_at,
+              EXTRACT(EPOCH FROM (NOW() - c.last_sent_at))::int AS seconds_since_last
+       FROM users u
+       LEFT JOIN email_verification_codes c ON c.user_id = u.id
+       WHERE u.email = $1`,
+      [String(email).trim().toLowerCase()]
+    );
+    const user = result.rows[0];
+    if (!user || user.email_verified_at) {
+      return res.json(generic);
+    }
+
+    if (user.seconds_since_last !== null && user.seconds_since_last < OTP_RESEND_COOLDOWN_SECONDS) {
+      const wait = OTP_RESEND_COOLDOWN_SECONDS - user.seconds_since_last;
+      return res.status(429).json({
+        code: "RESEND_COOLDOWN",
+        retry_after: wait,
+        message: `Please wait ${wait} seconds before requesting another code.`
+      });
+    }
+
+    const sent = await issueVerificationCode(user);
+    if (!sent) {
+      return res.status(502).json({ message: "We couldn't send the email right now. Please try again shortly." });
+    }
+    return res.json(generic);
   } catch (err) {
     return next(err);
   }
@@ -68,7 +217,8 @@ router.post("/login", async (req, res, next) => {
     }
 
     const result = await pool.query(
-      `SELECT id, name, email, password_hash, role, phone, gender, occupation, bio, verification_status, is_active
+      `SELECT id, name, email, password_hash, role, phone, gender, occupation, bio,
+              verification_status, is_active, email_verified_at
        FROM users
        WHERE email = $1`,
       [email.trim().toLowerCase()]
@@ -88,7 +238,17 @@ router.post("/login", async (req, res, next) => {
       return res.status(401).json({ message: "Invalid email or password" });
     }
 
+    // Checked after the password, so only the account owner learns it's unverified.
+    if (!user.email_verified_at) {
+      return res.status(403).json({
+        code: "EMAIL_NOT_VERIFIED",
+        email: user.email,
+        message: "Please verify your email to sign in. We'll send you a new code."
+      });
+    }
+
     delete user.password_hash;
+    delete user.email_verified_at;
     const token = signToken(user);
     touchActivity(user.id);
     return res.json({ token, user });

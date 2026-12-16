@@ -11,6 +11,7 @@ async function seed() {
 
   const passwordHash = await bcrypt.hash("Password@123", 10);
 
+  // Demo accounts are created already email-verified so they can sign in directly.
   const userRes = await pool.query(
     `INSERT INTO users (name, email, password_hash, role, phone, gender, occupation, bio, verification_status)
      VALUES
@@ -24,6 +25,7 @@ async function seed() {
      RETURNING id, email, role`,
     [passwordHash]
   );
+  await pool.query("UPDATE users SET email_verified_at = NOW() WHERE email_verified_at IS NULL");
 
   const byEmail = Object.fromEntries(userRes.rows.map((u) => [u.email, u.id]));
 

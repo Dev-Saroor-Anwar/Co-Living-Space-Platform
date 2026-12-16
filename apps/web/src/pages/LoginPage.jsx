@@ -6,7 +6,7 @@ import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 
 export function LoginPage() {
-  const { login } = useAuth();
+  const { login, resendVerification } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [email, setEmail] = useState("");
@@ -33,6 +33,22 @@ export function LoginPage() {
         navigate("/spaces");
       }
     } catch (err) {
+      if (err.code === "EMAIL_NOT_VERIFIED") {
+        // Send a fresh code on the way to the verify page. A cooldown error just
+        // means a recent code is still valid, so it's safe to ignore here.
+        let message = "Your email isn't verified yet. We sent you a new code.";
+        try {
+          await resendVerification(err.data.email);
+        } catch (resendErr) {
+          message = resendErr.code === "RESEND_COOLDOWN"
+            ? "Your email isn't verified yet. Enter the code we sent you recently."
+            : resendErr.message;
+        }
+        navigate(`/verify-email?email=${encodeURIComponent(err.data.email)}`, {
+          state: { message, from: redirectTo }
+        });
+        return;
+      }
       setError(err.message || "Unable to sign in");
     } finally {
       setSubmitting(false);
