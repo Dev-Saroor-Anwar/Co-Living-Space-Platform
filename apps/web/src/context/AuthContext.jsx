@@ -40,14 +40,30 @@ export function AuthProvider({ children }) {
     return data.user;
   }
 
+  // Creates the account and triggers the emailed code. Does not sign in:
+  // that happens in verifyEmail once the code is entered.
   async function register(payload) {
-    const data = await apiRequest("/auth/register", {
+    return apiRequest("/auth/register", {
       method: "POST",
       body: JSON.stringify(payload)
+    });
+  }
+
+  async function verifyEmail(email, code) {
+    const data = await apiRequest("/auth/verify-email", {
+      method: "POST",
+      body: JSON.stringify({ email, code })
     });
     localStorage.setItem("token", data.token);
     setUser(data.user);
     return data.user;
+  }
+
+  async function resendVerification(email) {
+    return apiRequest("/auth/resend-verification", {
+      method: "POST",
+      body: JSON.stringify({ email })
+    });
   }
 
   function logout() {
@@ -57,7 +73,7 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, register, logout, refreshUser }}
+      value={{ user, loading, login, register, verifyEmail, resendVerification, logout, refreshUser }}
     >
       {children}
     </AuthContext.Provider>
