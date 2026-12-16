@@ -2,6 +2,7 @@ import { Router } from "express";
 import bcrypt from "bcryptjs";
 import pool from "../db/pool.js";
 import { authenticate, signToken } from "../middleware/auth.js";
+import { touchActivity } from "../utils/activity.js";
 
 const router = Router();
 
@@ -52,6 +53,7 @@ router.post("/register", async (req, res, next) => {
     }
 
     const token = signToken(user);
+    touchActivity(user.id);
     return res.status(201).json({ token, user });
   } catch (err) {
     return next(err);
@@ -88,6 +90,7 @@ router.post("/login", async (req, res, next) => {
 
     delete user.password_hash;
     const token = signToken(user);
+    touchActivity(user.id);
     return res.json({ token, user });
   } catch (err) {
     return next(err);
