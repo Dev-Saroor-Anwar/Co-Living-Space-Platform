@@ -8,11 +8,23 @@ router.use(authenticate, authorize("admin"));
 
 router.get("/kpis", async (req, res, next) => {
   try {
-    const [usersRes, propsRes, roomsRes, bookingsRes] = await Promise.all([
+    const [usersRes, propsRes, roomsRes, bookingsRes, matchesRes] = await Promise.all([
+      // A profile counts as complete when phone, gender, occupation and bio are all filled.
+      // Admins are left out of the completion rate since they don't have public profiles.
       pool.query(
         `SELECT COUNT(*)::int AS total_users,
                 COUNT(*) FILTER (WHERE verification_status = 'verified')::int AS verified_users,
-                COUNT(*) FILTER (WHERE bio IS NOT NULL AND bio <> '')::int AS completed_profiles
+                COUNT(*) FILTER (WHERE role <> 'admin')::int AS profile_users,
+                COUNT(*) FILTER (
+                  WHERE role <> 'admin'
+                    AND COALESCE(phone, '') <> ''
+                    AND gender IS NOT NULL
+                    AND COALESCE(occupation, '') <> ''
+                    AND COALESCE(bio, '') <> ''
+                )::int AS completed_profiles,
+                COUNT(*) FILTER (
+                  WHERE is_active AND last_active_at >= NOW() - INTERVAL '30 days'
+                )::int AS monthly_active_users
          FROM users`
       ),
       pool.query(
@@ -30,6 +42,19 @@ router.get("/kpis", async (req, res, next) => {
         `SELECT COUNT(*)::int AS total_bookings,
                 COUNT(*) FILTER (WHERE status = 'approved')::int AS approved_bookings
          FROM bookings`
+      ),
+      // A successful roommate match is a pair of different tenants who both hold
+      // an approved booking in the same property, i.e. they actually live together.
+      pool.query(
+        `SELECT COUNT(*)::int AS successful_matches
+         FROM (
+           SELECT DISTINCT a.tenant_id AS tenant_a, b.tenant_id AS tenant_b
+           FROM bookings a
+           JOIN rooms ra ON ra.id = a.room_id
+           JOIN bookings b ON b.tenant_id > a.tenant_id AND b.status = 'approved'
+           JOIN rooms rb ON rb.id = b.room_id AND rb.property_id = ra.property_id
+           WHERE a.status = 'approved'
+         ) pairs`
       )
     ]);
 
@@ -40,7 +65,7 @@ router.get("/kpis", async (req, res, next) => {
 
     const occupancyRate = r.total_beds > 0 ? Math.round((r.occupied_beds / r.total_beds) * 100) : 0;
     const profileCompletionRate =
-      u.total_users > 0 ? Math.round((u.completed_profiles / u.total_users) * 100) : 0;
+      u.profile_users > 0 ? Math.round((u.completed_profiles / u.profile_users) * 100) : 0;
     const bookingConversionRate =
       b.total_bookings > 0 ? Math.round((b.approved_bookings / b.total_bookings) * 100) : 0;
 
@@ -49,6 +74,10 @@ router.get("/kpis", async (req, res, next) => {
         total_users: u.total_users,
         verified_users: u.verified_users,
         profile_completion_rate: profileCompletionRate,
+        completed_profiles: u.completed_profiles,
+        profile_users: u.profile_users,
+        monthly_active_users: u.monthly_active_users,
+        successful_matches: matchesRes.rows[0].successful_matches,
         total_properties: p.total_properties,
         approved_properties: p.approved_properties,
         pending_properties: p.pending_properties,
