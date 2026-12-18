@@ -3,6 +3,7 @@ import { Link, NavLink, useNavigate } from "react-router-dom";
 import { Building2, LogOut, Menu, User, X } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { Button } from "./ui/Button";
+import { NotificationBell } from "./NotificationBell";
 
 export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -59,6 +60,9 @@ export function Navbar() {
           ))}
         </nav>
 
+        <div className="flex items-center gap-2">
+        {user && <NotificationBell />}
+
         <div className="hidden items-center gap-2.5 md:flex">
           {user ? (
             <>
@@ -101,6 +105,7 @@ export function Navbar() {
         >
           {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
         </button>
+        </div>
       </div>
 
       {mobileOpen && (

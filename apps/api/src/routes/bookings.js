@@ -1,6 +1,7 @@
 import { Router } from "express";
 import pool from "../db/pool.js";
 import { authenticate, authorize } from "../middleware/auth.js";
+import { notifyBookingEvent } from "../services/notifications.js";
 
 const router = Router();
 
@@ -42,6 +43,7 @@ router.post("/", authenticate, authorize("tenant"), async (req, res, next) => {
       [room_id, req.user.id, move_in_date, message.trim()]
     );
 
+    await notifyBookingEvent("requested", result.rows[0].id);
     return res.status(201).json({ booking: result.rows[0] });
   } catch (err) {
     return next(err);
@@ -132,6 +134,10 @@ router.patch("/:id/status", authenticate, async (req, res, next) => {
         await client.query("ROLLBACK");
         return res.status(403).json({ message: "Only the tenant can cancel this booking" });
       }
+      if (!["pending", "approved"].includes(booking.status)) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({ message: `This booking is already ${booking.status}` });
+      }
       if (booking.status === "approved") {
         await client.query(
           `UPDATE rooms
@@ -177,6 +183,7 @@ router.patch("/:id/status", authenticate, async (req, res, next) => {
     );
 
     await client.query("COMMIT");
+    await notifyBookingEvent(status, updated.rows[0].id, { actorRole: req.user.role });
     return res.json({ booking: updated.rows[0] });
   } catch (err) {
     await client.query("ROLLBACK");
