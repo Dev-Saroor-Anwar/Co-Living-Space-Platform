@@ -30,12 +30,10 @@ export function RegisterPage() {
     setSubmitting(true);
 
     try {
-      const user = await register(form);
-      if (user.role === "owner") {
-        navigate("/owner");
-      } else {
-        navigate("/profile");
-      }
+      const data = await register(form);
+      navigate(`/verify-email?email=${encodeURIComponent(data.email)}`, {
+        state: { emailSent: data.email_sent, message: data.message }
+      });
     } catch (err) {
       setError(err.message || "Registration failed");
     } finally {
