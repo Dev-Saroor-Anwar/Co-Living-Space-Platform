@@ -1,6 +1,7 @@
 import { Router } from "express";
 import pool from "../db/pool.js";
 import { authenticate, authorize } from "../middleware/auth.js";
+import { demandLevel } from "../utils/demand.js";
 
 const router = Router();
 
@@ -86,6 +87,96 @@ router.get("/kpis", async (req, res, next) => {
         booking_conversion_rate: bookingConversionRate
       }
     });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.get("/demand", async (req, res, next) => {
+  try {
+    // Cities are grouped case-insensitively so "pune" and "Pune " count as one city.
+    // Supply only counts approved properties; demand counts every booking request
+    // and every tenant who set the city as their preferred city.
+    const [cityRes, typeRes] = await Promise.all([
+      pool.query(
+        `WITH supply AS (
+           SELECT LOWER(TRIM(p.city)) AS city_key,
+                  MIN(TRIM(p.city)) AS city,
+                  COUNT(DISTINCT p.id)::int AS listings,
+                  COALESCE(SUM(r.capacity), 0)::int AS total_beds,
+                  COALESCE(SUM(r.occupied_count), 0)::int AS occupied_beds
+           FROM properties p
+           LEFT JOIN rooms r ON r.property_id = p.id
+           WHERE p.approval_status = 'approved'
+           GROUP BY 1
+         ),
+         requests AS (
+           SELECT LOWER(TRIM(p.city)) AS city_key,
+                  MIN(TRIM(p.city)) AS city,
+                  COUNT(*)::int AS requests_total,
+                  COUNT(*) FILTER (WHERE b.created_at >= NOW() - INTERVAL '30 days')::int AS requests_30d,
+                  COUNT(*) FILTER (WHERE b.status = 'pending')::int AS pending,
+                  COUNT(*) FILTER (WHERE b.status = 'approved')::int AS approved
+           FROM bookings b
+           JOIN rooms r ON r.id = b.room_id
+           JOIN properties p ON p.id = r.property_id
+           GROUP BY 1
+         ),
+         interest AS (
+           SELECT LOWER(TRIM(rp.preferred_city)) AS city_key,
+                  MIN(TRIM(rp.preferred_city)) AS city,
+                  COUNT(*)::int AS interested_tenants
+           FROM roommate_preferences rp
+           JOIN users u ON u.id = rp.user_id AND u.role = 'tenant' AND u.is_active
+           WHERE COALESCE(TRIM(rp.preferred_city), '') <> ''
+           GROUP BY 1
+         )
+         SELECT COALESCE(s.city, rq.city, i.city) AS city,
+                COALESCE(s.listings, 0) AS listings,
+                COALESCE(s.total_beds, 0) AS total_beds,
+                COALESCE(s.occupied_beds, 0) AS occupied_beds,
+                COALESCE(rq.requests_total, 0) AS requests_total,
+                COALESCE(rq.requests_30d, 0) AS requests_30d,
+                COALESCE(rq.pending, 0) AS pending,
+                COALESCE(rq.approved, 0) AS approved,
+                COALESCE(i.interested_tenants, 0) AS interested_tenants
+         FROM supply s
+         FULL OUTER JOIN requests rq ON rq.city_key = s.city_key
+         FULL OUTER JOIN interest i ON i.city_key = COALESCE(s.city_key, rq.city_key)`
+      ),
+      pool.query(
+        `SELECT r.room_type,
+                COALESCE(SUM(r.capacity), 0)::int AS total_beds,
+                COALESCE(SUM(r.occupied_count), 0)::int AS occupied_beds,
+                (SELECT COUNT(*)::int FROM bookings b JOIN rooms r2 ON r2.id = b.room_id
+                  WHERE r2.room_type = r.room_type) AS requests_total
+         FROM rooms r
+         JOIN properties p ON p.id = r.property_id AND p.approval_status = 'approved'
+         GROUP BY r.room_type
+         ORDER BY r.room_type`
+      )
+    ]);
+
+    const cities = cityRes.rows
+      .map((row) => {
+        const openBeds = Math.max(0, row.total_beds - row.occupied_beds);
+        return {
+          ...row,
+          open_beds: openBeds,
+          occupancy_rate:
+            row.total_beds > 0 ? Math.round((row.occupied_beds / row.total_beds) * 100) : 0,
+          demand_level: demandLevel(row.requests_30d, openBeds)
+        };
+      })
+      .sort((a, b) => b.requests_30d - a.requests_30d || b.requests_total - a.requests_total || a.city.localeCompare(b.city));
+
+    const roomTypes = typeRes.rows.map((row) => ({
+      ...row,
+      occupancy_rate:
+        row.total_beds > 0 ? Math.round((row.occupied_beds / row.total_beds) * 100) : 0
+    }));
+
+    return res.json({ cities, room_types: roomTypes });
   } catch (err) {
     return next(err);
   }
