@@ -42,16 +42,20 @@ router.get("/", async (req, res, next) => {
         `EXISTS (SELECT 1 FROM rooms r WHERE r.property_id = p.id AND r.room_type = $${params.length} AND r.is_available = TRUE)`
       );
     }
+    // Both budget bounds must hold for the same room, otherwise a property with
+    // one cheap and one expensive room would match a range that neither fits.
+    const rentConditions = [];
     if (minBudget) {
       params.push(Number(minBudget));
-      conditions.push(
-        `EXISTS (SELECT 1 FROM rooms r WHERE r.property_id = p.id AND r.rent_monthly >= $${params.length})`
-      );
+      rentConditions.push(`r.rent_monthly >= $${params.length}`);
     }
     if (maxBudget) {
       params.push(Number(maxBudget));
+      rentConditions.push(`r.rent_monthly <= $${params.length}`);
+    }
+    if (rentConditions.length > 0) {
       conditions.push(
-        `EXISTS (SELECT 1 FROM rooms r WHERE r.property_id = p.id AND r.rent_monthly <= $${params.length})`
+        `EXISTS (SELECT 1 FROM rooms r WHERE r.property_id = p.id AND ${rentConditions.join(" AND ")})`
       );
     }
     if (amenity) {
@@ -293,7 +297,7 @@ router.put("/rooms/:roomId", authenticate, authorize("owner", "admin"), async (r
     const { title, room_type, rent_monthly, deposit_amount, capacity, available_from, is_available } = req.body;
 
     const check = await pool.query(
-      `SELECT p.owner_id
+      `SELECT p.owner_id, r.occupied_count
        FROM rooms r
        JOIN properties p ON p.id = r.property_id
        WHERE r.id = $1`,
@@ -305,6 +309,11 @@ router.put("/rooms/:roomId", authenticate, authorize("owner", "admin"), async (r
     if (req.user.role !== "admin" && check.rows[0].owner_id !== req.user.id) {
       return res.status(403).json({ message: "You do not own this room" });
     }
+    if (capacity !== undefined && Number(capacity) < check.rows[0].occupied_count) {
+      return res.status(400).json({
+        message: `Capacity cannot be lower than the ${check.rows[0].occupied_count} current tenant(s)`
+      });
+    }
 
     const updated = await pool.query(
       `UPDATE rooms
@@ -314,7 +323,10 @@ router.put("/rooms/:roomId", authenticate, authorize("owner", "admin"), async (r
            deposit_amount = COALESCE($4, deposit_amount),
            capacity = COALESCE($5, capacity),
            available_from = COALESCE($6::date, available_from),
-           is_available = COALESCE($7, is_available)
+           is_available = CASE
+             WHEN occupied_count >= COALESCE($5, capacity) THEN FALSE
+             ELSE COALESCE($7, is_available)
+           END
        WHERE id = $8
        RETURNING *`,
       [title, room_type, rent_monthly, deposit_amount, capacity, available_from, is_available, req.params.roomId]

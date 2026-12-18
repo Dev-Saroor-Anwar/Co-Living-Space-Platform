@@ -4,6 +4,16 @@ import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 
+function KpiCard({ label, value, detail }) {
+  return (
+    <Card className="p-5">
+      <p className="text-xs text-slate-500">{label}</p>
+      <p className="mt-1 text-2xl font-bold text-slate-950">{value}</p>
+      <p className="mt-1 text-[11px] text-slate-400">{detail}</p>
+    </Card>
+  );
+}
+
 export function AdminDashboardPage() {
   const [tab, setTab] = useState("users");
   const [kpis, setKpis] = useState(null);
@@ -101,37 +111,46 @@ export function AdminDashboardPage() {
       )}
 
       {kpis && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Card className="p-5">
-            <p className="text-xs text-slate-500">Registered Users</p>
-            <p className="mt-1 text-2xl font-bold text-slate-950">{kpis.total_users}</p>
-            <p className="mt-1 text-[11px] text-slate-400">
-              {kpis.verified_users} verified | {kpis.profile_completion_rate}% bio completed
-            </p>
-          </Card>
-          <Card className="p-5">
-            <p className="text-xs text-slate-500">Approved Properties</p>
-            <p className="mt-1 text-2xl font-bold text-slate-950">
-              {kpis.approved_properties} / {kpis.total_properties}
-            </p>
-            <p className="mt-1 text-[11px] text-slate-400">
-              {kpis.pending_properties} pending review
-            </p>
-          </Card>
-          <Card className="p-5">
-            <p className="text-xs text-slate-500">Occupancy Rate</p>
-            <p className="mt-1 text-2xl font-bold text-slate-950">{kpis.occupancy_rate}%</p>
-            <p className="mt-1 text-[11px] text-slate-400">Across all active rooms</p>
-          </Card>
-          <Card className="p-5">
-            <p className="text-xs text-slate-500">Booking Conversion</p>
-            <p className="mt-1 text-2xl font-bold text-slate-950">
-              {kpis.booking_conversion_rate}%
-            </p>
-            <p className="mt-1 text-[11px] text-slate-400">
-              {kpis.total_bookings} total booking requests
-            </p>
-          </Card>
+        <div className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <KpiCard
+              label="Registered Users"
+              value={kpis.total_users}
+              detail={`${kpis.verified_users} verified`}
+            />
+            <KpiCard
+              label="Monthly Active Users"
+              value={kpis.monthly_active_users}
+              detail="Signed in or used the app in the last 30 days"
+            />
+            <KpiCard
+              label="Profile Completion"
+              value={`${kpis.profile_completion_rate}%`}
+              detail={`${kpis.completed_profiles} of ${kpis.profile_users} tenants and owners have phone, gender, occupation and bio`}
+            />
+            <KpiCard
+              label="Successful Roommate Matches"
+              value={kpis.successful_matches}
+              detail="Pairs of tenants with approved bookings in the same property"
+            />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <KpiCard
+              label="Approved Properties"
+              value={`${kpis.approved_properties} / ${kpis.total_properties}`}
+              detail={`${kpis.pending_properties} pending review`}
+            />
+            <KpiCard
+              label="Occupancy Rate"
+              value={`${kpis.occupancy_rate}%`}
+              detail="Occupied beds across all rooms"
+            />
+            <KpiCard
+              label="Booking Conversion"
+              value={`${kpis.booking_conversion_rate}%`}
+              detail={`Approved out of ${kpis.total_bookings} booking requests`}
+            />
+          </div>
         </div>
       )}
 

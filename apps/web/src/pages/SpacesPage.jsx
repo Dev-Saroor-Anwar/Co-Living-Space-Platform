@@ -57,6 +57,14 @@ export function SpacesPage() {
 
   function handleSearch(e) {
     e.preventDefault();
+    if (
+      filters.minBudget &&
+      filters.maxBudget &&
+      Number(filters.minBudget) > Number(filters.maxBudget)
+    ) {
+      setError("Min budget cannot be higher than max budget.");
+      return;
+    }
     loadProperties(filters);
   }
 
@@ -88,7 +96,7 @@ export function SpacesPage() {
       </div>
 
       <Card className="p-5">
-        <form onSubmit={handleSearch} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+        <form onSubmit={handleSearch} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="lg:col-span-2 relative">
             <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
             <input
@@ -103,6 +111,17 @@ export function SpacesPage() {
           <input
             type="number"
             min="0"
+            aria-label="Minimum monthly budget"
+            value={filters.minBudget}
+            onChange={(e) => updateFilter("minBudget", e.target.value)}
+            placeholder="Min budget ($)"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-slate-900 focus:bg-white"
+          />
+
+          <input
+            type="number"
+            min="0"
+            aria-label="Maximum monthly budget"
             value={filters.maxBudget}
             onChange={(e) => updateFilter("maxBudget", e.target.value)}
             placeholder="Max budget ($)"
@@ -143,7 +162,7 @@ export function SpacesPage() {
             ))}
           </select>
 
-          <div className="sm:col-span-2 lg:col-span-6 flex items-center justify-end gap-2 pt-1">
+          <div className="sm:col-span-2 lg:col-span-4 flex items-center justify-end gap-2 pt-1">
             <Button type="button" variant="ghost" size="sm" onClick={resetFilters}>
               Reset
             </Button>
