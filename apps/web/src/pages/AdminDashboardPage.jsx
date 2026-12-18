@@ -14,9 +14,95 @@ function KpiCard({ label, value, detail }) {
   );
 }
 
+const demandTones = {
+  high: "bg-rose-100 text-rose-800 border-rose-200",
+  medium: "bg-amber-100 text-amber-800 border-amber-200",
+  low: "bg-slate-100 text-slate-700 border-slate-200"
+};
+
+function DemandInsights({ demand }) {
+  if (!demand) return null;
+  const { cities, room_types: roomTypes } = demand;
+
+  return (
+    <Card className="p-5">
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+        <h2 className="text-base font-semibold text-slate-950">Occupancy and demand by city</h2>
+        <p className="text-[11px] text-slate-400">
+          Demand compares booking requests in the last 30 days with open beds
+        </p>
+      </div>
+
+      {cities.length === 0 ? (
+        <p className="mt-4 text-sm text-slate-500">No listings or booking requests yet.</p>
+      ) : (
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[640px] text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 text-xs text-slate-500">
+                <th className="py-2 pr-3 font-medium">City</th>
+                <th className="py-2 pr-3 text-right font-medium">Listings</th>
+                <th className="py-2 pr-3 text-right font-medium">Open beds</th>
+                <th className="py-2 pr-3 text-right font-medium">Occupancy</th>
+                <th className="py-2 pr-3 text-right font-medium">Requests (30 days)</th>
+                <th className="py-2 pr-3 text-right font-medium">Pending</th>
+                <th className="py-2 pr-3 text-right font-medium">Tenants interested</th>
+                <th className="py-2 font-medium">Demand</th>
+              </tr>
+            </thead>
+            <tbody>
+              {cities.map((c) => (
+                <tr key={c.city} className="border-b border-slate-100 last:border-0">
+                  <td className="py-2.5 pr-3 font-medium text-slate-900">{c.city}</td>
+                  <td className="py-2.5 pr-3 text-right tabular-nums">{c.listings}</td>
+                  <td className="py-2.5 pr-3 text-right tabular-nums">
+                    {c.open_beds} <span className="text-slate-400">/ {c.total_beds}</span>
+                  </td>
+                  <td className="py-2.5 pr-3 text-right tabular-nums">{c.occupancy_rate}%</td>
+                  <td className="py-2.5 pr-3 text-right tabular-nums">
+                    {c.requests_30d}{" "}
+                    <span className="text-slate-400">({c.requests_total} total)</span>
+                  </td>
+                  <td className="py-2.5 pr-3 text-right tabular-nums">{c.pending}</td>
+                  <td className="py-2.5 pr-3 text-right tabular-nums">{c.interested_tenants}</td>
+                  <td className="py-2.5">
+                    <span
+                      className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize ${demandTones[c.demand_level]}`}
+                    >
+                      {c.demand_level}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {roomTypes.length > 0 && (
+        <div className="mt-5 grid gap-3 sm:grid-cols-2">
+          {roomTypes.map((t) => (
+            <div key={t.room_type} className="rounded-2xl bg-slate-50 px-4 py-3">
+              <p className="text-xs capitalize text-slate-500">{t.room_type} rooms</p>
+              <p className="mt-0.5 text-sm text-slate-700">
+                <span className="font-semibold text-slate-950">{t.occupancy_rate}%</span> occupied
+                {" · "}
+                {t.occupied_beds} of {t.total_beds} beds
+                {" · "}
+                {t.requests_total} booking requests
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
 export function AdminDashboardPage() {
   const [tab, setTab] = useState("users");
   const [kpis, setKpis] = useState(null);
+  const [demand, setDemand] = useState(null);
   const [users, setUsers] = useState([]);
   const [properties, setProperties] = useState([]);
   const [amenities, setAmenities] = useState([]);
@@ -26,14 +112,16 @@ export function AdminDashboardPage() {
 
   async function loadAdminData() {
     try {
-      const [kpiRes, userRes, propRes, amenRes, compRes] = await Promise.all([
+      const [kpiRes, demandRes, userRes, propRes, amenRes, compRes] = await Promise.all([
         apiRequest("/admin/kpis"),
+        apiRequest("/admin/demand"),
         apiRequest("/admin/users"),
         apiRequest("/admin/properties"),
         apiRequest("/admin/amenities"),
         apiRequest("/admin/complaints")
       ]);
       setKpis(kpiRes.kpis);
+      setDemand(demandRes);
       setUsers(userRes.users || []);
       setProperties(propRes.properties || []);
       setAmenities(amenRes.amenities || []);
@@ -153,6 +241,8 @@ export function AdminDashboardPage() {
           </div>
         </div>
       )}
+
+      <DemandInsights demand={demand} />
 
       <div className="flex flex-wrap gap-2">
         {[
