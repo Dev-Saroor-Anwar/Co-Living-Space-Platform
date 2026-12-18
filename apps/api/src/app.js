@@ -6,6 +6,7 @@ import propertyRoutes from "./routes/properties.js";
 import bookingRoutes from "./routes/bookings.js";
 import adminRoutes from "./routes/admin.js";
 import complaintRoutes from "./routes/complaints.js";
+import notificationRoutes from "./routes/notifications.js";
 
 const app = express();
 
@@ -31,6 +32,7 @@ app.use("/api/properties", propertyRoutes);
 app.use("/api/bookings", bookingRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/complaints", complaintRoutes);
+app.use("/api/notifications", notificationRoutes);
 
 app.use((err, req, res, next) => {
   console.error(err);
