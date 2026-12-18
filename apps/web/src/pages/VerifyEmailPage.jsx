@@ -24,6 +24,13 @@ export function VerifyEmailPage() {
   const [cooldown, setCooldown] = useState(
     location.state && location.state.emailSent !== false ? RESEND_COOLDOWN_SECONDS : 0
   );
+  // If sign-up couldn't send the email, show that as an error, not a success notice.
+  useEffect(() => {
+    if (location.state?.emailSent === false) {
+      setNotice("");
+      setError(location.state.message);
+    }
+  }, [location.state]);
 
   useEffect(() => {
     if (cooldown <= 0) return undefined;

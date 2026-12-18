@@ -5,6 +5,13 @@ import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 
+// Quick-fill buttons for the seeded tenant and owner demo accounts. There is
+// deliberately no admin button: admins sign in by typing their credentials.
+// They only appear in local development (npm run dev). A production build hides them unless
+// VITE_SHOW_DEMO_ACCOUNTS=true is set, e.g. for a reviewer demo.
+const SHOW_DEMO_ACCOUNTS =
+  import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_ACCOUNTS === "true";
+
 export function LoginPage() {
   const { login, resendVerification } = useAuth();
   const navigate = useNavigate();
@@ -111,6 +118,7 @@ export function LoginPage() {
           </Button>
         </form>
 
+        {SHOW_DEMO_ACCOUNTS && (
         <div className="mt-6 border-t border-slate-100 pt-5">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
             Demo Accounts (Seed Data)
@@ -130,15 +138,9 @@ export function LoginPage() {
             >
               Owner
             </button>
-            <button
-              type="button"
-              onClick={() => fillDemo("admin@coliving.local")}
-              className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
-            >
-              Admin
-            </button>
           </div>
         </div>
+        )}
 
         <p className="mt-6 text-center text-xs text-slate-500">
           New here?{" "}
