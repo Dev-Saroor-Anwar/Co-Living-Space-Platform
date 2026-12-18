@@ -18,6 +18,29 @@ CREATE TABLE IF NOT EXISTS users (
 -- Added after the initial schema; ADD COLUMN IF NOT EXISTS keeps re-running migrate safe.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS last_active_at TIMESTAMPTZ;
 
+-- Email verification. The backfill runs only the first time the column is
+-- added: accounts that existed before verification was introduced count as
+-- verified, while accounts created afterwards start unverified.
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'users' AND column_name = 'email_verified_at'
+  ) THEN
+    ALTER TABLE users ADD COLUMN email_verified_at TIMESTAMPTZ;
+    UPDATE users SET email_verified_at = created_at;
+  END IF;
+END $$;
+
+-- One active code per user; requesting a new code replaces the old one.
+CREATE TABLE IF NOT EXISTS email_verification_codes (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  code_hash TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  last_sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS roommate_preferences (
   id SERIAL PRIMARY KEY,
   user_id INTEGER UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
