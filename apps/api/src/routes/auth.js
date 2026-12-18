@@ -38,6 +38,13 @@ async function issueVerificationCode(user) {
     return true;
   } catch (err) {
     console.error(`Failed to send verification code to user ${user.id}:`, err.message);
+    // Nothing was delivered, so don't make the user wait out the resend cooldown.
+    await pool.query(
+      `UPDATE email_verification_codes
+       SET last_sent_at = NOW() - make_interval(secs => $2)
+       WHERE user_id = $1`,
+      [user.id, OTP_RESEND_COOLDOWN_SECONDS]
+    );
     return false;
   }
 }
@@ -59,26 +66,62 @@ router.post("/register", async (req, res, next) => {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    const existing = await pool.query("SELECT id FROM users WHERE email = $1", [normalizedEmail]);
-    if (existing.rows.length > 0) {
+    const existing = await pool.query(
+      `SELECT u.id, u.email_verified_at,
+              EXTRACT(EPOCH FROM (NOW() - c.last_sent_at))::int AS seconds_since_last
+       FROM users u
+       LEFT JOIN email_verification_codes c ON c.user_id = u.id
+       WHERE u.email = $1`,
+      [normalizedEmail]
+    );
+    if (existing.rows.length > 0 && existing.rows[0].email_verified_at) {
       return res.status(409).json({ message: "Email is already registered" });
+    }
+    // Re-signing up must not become a way around the resend cooldown.
+    const since = existing.rows[0]?.seconds_since_last;
+    if (since !== null && since !== undefined && since < OTP_RESEND_COOLDOWN_SECONDS) {
+      const wait = OTP_RESEND_COOLDOWN_SECONDS - since;
+      return res.status(429).json({
+        code: "RESEND_COOLDOWN",
+        retry_after: wait,
+        message: `We just sent a code to this email. Check your inbox, or try again in ${wait} seconds.`
+      });
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
-    const result = await pool.query(
-      `INSERT INTO users (name, email, password_hash, role, phone, gender, occupation)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       RETURNING ${PUBLIC_USER_FIELDS}`,
-      [
-        name.trim(),
-        normalizedEmail,
-        passwordHash,
-        role,
-        phone || null,
-        gender || null,
-        occupation || null
-      ]
-    );
+    const values = [
+      name.trim(),
+      normalizedEmail,
+      passwordHash,
+      role,
+      phone || null,
+      gender || null,
+      occupation || null
+    ];
+
+    // An account that was never verified belongs to nobody yet (no one proved
+    // they own the email), so signing up again replaces its details instead of
+    // leaving the email stuck. This also stops someone from blocking a real
+    // owner by registering their address first.
+    const result = existing.rows.length > 0
+      ? await pool.query(
+          `UPDATE users
+           SET name = $1, password_hash = $3, role = $4, phone = $5, gender = $6, occupation = $7
+           WHERE email = $2 AND email_verified_at IS NULL
+           RETURNING ${PUBLIC_USER_FIELDS}`,
+          values
+        )
+      : await pool.query(
+          `INSERT INTO users (name, email, password_hash, role, phone, gender, occupation)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
+           RETURNING ${PUBLIC_USER_FIELDS}`,
+          values
+        );
+
+    if (result.rows.length === 0) {
+      // Verified in the moment between the two queries.
+      return res.status(409).json({ message: "Email is already registered" });
+    }
 
     const user = result.rows[0];
     if (role === "tenant") {
