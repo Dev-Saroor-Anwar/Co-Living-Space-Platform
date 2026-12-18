@@ -4,6 +4,7 @@ import { apiRequest } from "../api";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
+import { formatDate } from "../utils/date";
 
 const statusTone = {
   pending: "blue",
@@ -86,7 +87,7 @@ export function BookingsPage() {
                     {b.status}
                   </Badge>
                   <span className="text-xs text-slate-400">
-                    Move-in: {new Date(b.move_in_date).toLocaleDateString()}
+                    Move-in: {formatDate(b.move_in_date)}
                   </span>
                 </div>
                 <h2 className="mt-2 text-base font-bold text-slate-950">

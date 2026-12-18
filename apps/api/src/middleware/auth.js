@@ -1,4 +1,5 @@
 import jwt from "jsonwebtoken";
+import { touchActivity } from "../utils/activity.js";
 
 const getJwtSecret = () =>
   process.env.JWT_SECRET || "dev_fallback_secret_change_in_prod";
@@ -20,10 +21,11 @@ export function authenticate(req, res, next) {
   const token = header.slice(7);
   try {
     req.user = jwt.verify(token, getJwtSecret());
-    return next();
   } catch {
     return res.status(401).json({ message: "Invalid or expired token" });
   }
+  touchActivity(req.user.id);
+  return next();
 }
 
 export function optionalAuth(req, res, next) {
@@ -35,6 +37,7 @@ export function optionalAuth(req, res, next) {
   const token = header.slice(7);
   try {
     req.user = jwt.verify(token, getJwtSecret());
+    touchActivity(req.user.id);
   } catch {
     req.user = null;
   }
