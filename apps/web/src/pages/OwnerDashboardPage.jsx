@@ -159,6 +159,36 @@ function roomPayload(form) {
   };
 }
 
+const bookingStatusLabel = {
+  pending: "Pending",
+  approved: "Living here",
+  completed: "Moved out",
+  rejected: "Rejected",
+  cancelled: "Cancelled"
+};
+
+function BookingSummary({ b }) {
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-bold text-slate-950">{b.tenant_name}</span>
+        <Badge tone={b.status === "approved" ? "emerald" : "neutral"}>
+          {bookingStatusLabel[b.status] || b.status}
+        </Badge>
+        <Badge tone="blue" className="capitalize">
+          {b.tenant_verification}
+        </Badge>
+      </div>
+      <p className="mt-1 text-xs text-slate-600">
+        {b.property_name} - {b.room_title} | Move-in: {formatDate(b.move_in_date)}
+        {b.moved_out_on && <> | Moved out: {formatDate(b.moved_out_on)}</>}
+      </p>
+      {b.message && <p className="mt-1 text-xs text-slate-500">{b.message}</p>}
+      {b.owner_notes && <p className="mt-1 text-xs text-slate-500">Your note: {b.owner_notes}</p>}
+    </div>
+  );
+}
+
 export function OwnerDashboardPage() {
   const [properties, setProperties] = useState([]);
   const [bookings, setBookings] = useState([]);
@@ -170,6 +200,7 @@ export function OwnerDashboardPage() {
   const [editingRoomId, setEditingRoomId] = useState(null);
   const [roomEdit, setRoomEdit] = useState({});
   const [notice, setNotice] = useState("");
+  const [moveOut, setMoveOut] = useState(null);
   const [error, setError] = useState("");
 
   async function loadAll() {
@@ -290,6 +321,23 @@ export function OwnerDashboardPage() {
       `Booking ${status}.`
     );
   }
+
+  async function confirmMoveOut(b, e) {
+    e.preventDefault();
+    const ok = await run(
+      () =>
+        apiRequest(`/bookings/${b.id}/move-out`, {
+          method: "PATCH",
+          body: JSON.stringify({ moved_out_on: moveOut.date })
+        }),
+      `${b.tenant_name} marked as moved out. Their bed is free again.`
+    );
+    if (ok) setMoveOut(null);
+  }
+
+  const pendingBookings = bookings.filter((b) => b.status === "pending");
+  const currentTenants = bookings.filter((b) => b.status === "approved");
+  const pastBookings = bookings.filter((b) => !["pending", "approved"].includes(b.status));
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 space-y-8">
@@ -455,55 +503,113 @@ export function OwnerDashboardPage() {
       </div>
 
       <Card className="p-6 space-y-4">
-        <h2 className="text-lg font-bold text-slate-950">
-          Booking Requests and Current Tenants
-        </h2>
-        {bookings.length === 0 ? (
-          <p className="text-xs text-slate-500">No booking requests yet.</p>
+        <div>
+          <h2 className="text-lg font-bold text-slate-950">Booking requests</h2>
+          <p className="text-xs text-slate-500">Approve or reject tenants who want to move in.</p>
+        </div>
+        {pendingBookings.length === 0 ? (
+          <p className="text-xs text-slate-500">No requests waiting for a decision.</p>
         ) : (
           <div className="space-y-3">
-            {bookings.map((b) => (
+            {pendingBookings.map((b) => (
               <div
                 key={b.id}
                 className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-100 bg-slate-50 p-4"
               >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-slate-950">
-                      {b.tenant_name}
-                    </span>
-                    <Badge tone="neutral" className="capitalize">
-                      {b.status}
-                    </Badge>
-                    <Badge tone="blue" className="capitalize">
-                      {b.tenant_verification}
-                    </Badge>
-                  </div>
-                  <p className="mt-1 text-xs text-slate-600">
-                    {b.property_name} - {b.room_title} | Move-in: {formatDate(b.move_in_date)}
-                  </p>
-                  {b.message && (
-                    <p className="mt-1 text-xs text-slate-500">{b.message}</p>
-                  )}
+                <BookingSummary b={b} />
+                <div className="flex gap-2">
+                  <Button size="sm" onClick={() => updateBookingStatus(b.id, "approved")}>
+                    Approve
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => updateBookingStatus(b.id, "rejected")}
+                  >
+                    Reject
+                  </Button>
                 </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
 
-                {b.status === "pending" && (
-                  <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      onClick={() => updateBookingStatus(b.id, "approved")}
-                    >
-                      Approve
+      <Card className="p-6 space-y-4">
+        <div>
+          <h2 className="text-lg font-bold text-slate-950">Current tenants</h2>
+          <p className="text-xs text-slate-500">
+            When a tenant leaves, mark them as moved out to free their bed.
+          </p>
+        </div>
+        {currentTenants.length === 0 ? (
+          <p className="text-xs text-slate-500">No one is living in your properties right now.</p>
+        ) : (
+          <div className="space-y-3">
+            {currentTenants.map((b) => (
+              <div
+                key={b.id}
+                className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-100 bg-slate-50 p-4"
+              >
+                <BookingSummary b={b} />
+                {moveOut?.id === b.id ? (
+                  <form
+                    onSubmit={(e) => confirmMoveOut(b, e)}
+                    className="flex flex-wrap items-end gap-2"
+                  >
+                    <label className="text-xs text-slate-600">
+                      Moved out on
+                      <input
+                        type="date"
+                        required
+                        value={moveOut.date}
+                        min={b.move_in_date}
+                        max={todayISO()}
+                        onChange={(e) => setMoveOut({ ...moveOut, date: e.target.value })}
+                        className="mt-1 block rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm outline-none focus:border-slate-900"
+                      />
+                    </label>
+                    <Button type="submit" size="sm">
+                      Confirm move-out
                     </Button>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => updateBookingStatus(b.id, "rejected")}
-                    >
-                      Reject
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setMoveOut(null)}>
+                      Keep tenant
                     </Button>
-                  </div>
+                  </form>
+                ) : b.move_in_date > todayISO() ? (
+                  <p className="text-xs text-slate-500">
+                    Moves in on {formatDate(b.move_in_date)}
+                  </p>
+                ) : (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setMoveOut({ id: b.id, date: todayISO() })}
+                  >
+                    Mark moved out
+                  </Button>
                 )}
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <Card className="p-6 space-y-4">
+        <div>
+          <h2 className="text-lg font-bold text-slate-950">Past tenants and closed requests</h2>
+          <p className="text-xs text-slate-500">Completed stays, rejected and cancelled requests.</p>
+        </div>
+        {pastBookings.length === 0 ? (
+          <p className="text-xs text-slate-500">Nothing here yet.</p>
+        ) : (
+          <div className="space-y-3">
+            {pastBookings.map((b) => (
+              <div
+                key={b.id}
+                className="rounded-2xl border border-slate-100 bg-white p-4"
+              >
+                <BookingSummary b={b} />
               </div>
             ))}
           </div>

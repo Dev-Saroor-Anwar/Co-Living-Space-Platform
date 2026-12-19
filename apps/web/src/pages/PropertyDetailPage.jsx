@@ -31,7 +31,7 @@ export function PropertyDetailPage() {
       })
       .catch((err) => setError(err.message || "Failed to load property"))
       .finally(() => setLoading(false));
-  }, [id]);
+  }, [id, user?.id]);
 
   async function handleBook(e) {
     e.preventDefault();
@@ -78,7 +78,13 @@ export function PropertyDetailPage() {
     );
   }
 
-  const { property, rooms, amenities, current_residents: residents } = data;
+  const {
+    property,
+    rooms,
+    amenities,
+    current_residents: residents,
+    viewer_has_preferences: viewerHasPreferences
+  } = data;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 space-y-6">
@@ -192,6 +198,22 @@ export function PropertyDetailPage() {
                 Current Roommates
               </h2>
             </div>
+            {residents.length > 0 && user?.role === "tenant" && viewerHasPreferences === false && (
+              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                <Link to="/profile" className="font-semibold underline">
+                  Set your roommate preferences
+                </Link>{" "}
+                to see how well you match the people living here.
+              </p>
+            )}
+            {residents.length > 0 && !user && (
+              <p className="mt-2 text-xs text-slate-500">
+                <Link to="/login" className="font-semibold text-slate-900 underline">
+                  Sign in
+                </Link>{" "}
+                as a tenant to see your compatibility with these roommates.
+              </p>
+            )}
             {residents.length === 0 ? (
               <p className="mt-2 text-xs text-slate-500">
                 No confirmed residents yet. Be the first to join this space.
@@ -206,6 +228,7 @@ export function PropertyDetailPage() {
                     <div className="flex items-center justify-between">
                       <p className="text-sm font-semibold text-slate-900">
                         {res.name}
+                        {res.is_you && <span className="ml-1 text-xs font-normal text-slate-500">(you)</span>}
                       </p>
                       <Badge tone="neutral" className="capitalize">
                         {res.occupation || "resident"}
@@ -214,6 +237,26 @@ export function PropertyDetailPage() {
                     <p className="mt-1 text-xs text-slate-500 capitalize">
                       Schedule: {(res.sleep_schedule || "flexible").replace("_", " ")} | Cleanliness: {res.cleanliness_level || 3}/5
                     </p>
+                    {res.compatibility_score !== null && res.compatibility_score !== undefined && (
+                      <div className="mt-2">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                            res.compatibility_score >= 75
+                              ? "bg-emerald-100 text-emerald-800"
+                              : res.compatibility_score >= 50
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-slate-200 text-slate-700"
+                          }`}
+                        >
+                          {res.compatibility_score}% match with you
+                        </span>
+                        {res.compatibility_highlights.length > 0 && (
+                          <p className="mt-1 text-[11px] text-slate-500">
+                            {res.compatibility_highlights.join(" · ")}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

@@ -110,7 +110,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   tenant_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   move_in_date DATE NOT NULL,
   status VARCHAR(20) NOT NULL DEFAULT 'pending'
-    CHECK (status IN ('pending', 'approved', 'rejected', 'cancelled')),
+    CHECK (status IN ('pending', 'approved', 'rejected', 'cancelled', 'completed')),
   message TEXT,
   owner_notes TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -142,3 +142,11 @@ CREATE TABLE IF NOT EXISTS notifications (
 
 CREATE INDEX IF NOT EXISTS idx_notifications_user_created
   ON notifications (user_id, created_at DESC);
+
+-- Move-out management: an approved stay becomes 'completed' when the owner
+-- marks the tenant as moved out. Re-created each run so older databases
+-- pick up the new status.
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS moved_out_on DATE;
+ALTER TABLE bookings DROP CONSTRAINT IF EXISTS bookings_status_check;
+ALTER TABLE bookings ADD CONSTRAINT bookings_status_check
+  CHECK (status IN ('pending', 'approved', 'rejected', 'cancelled', 'completed'));
