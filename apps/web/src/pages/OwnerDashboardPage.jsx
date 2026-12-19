@@ -32,7 +32,7 @@ function AmenityPicker({ amenities, selected, onToggle }) {
           type="button"
           aria-pressed={selected.includes(a.id)}
           onClick={() => onToggle(a.id)}
-          className={`rounded-full px-3 py-1 text-xs font-medium border cursor-pointer ${
+          className={`min-h-9 rounded-full px-3.5 py-1.5 text-xs font-medium border cursor-pointer ${
             selected.includes(a.id)
               ? "bg-slate-950 text-white border-slate-950"
               : "bg-slate-50 text-slate-600 border-slate-200"
@@ -159,6 +159,45 @@ function roomPayload(form) {
   };
 }
 
+const bookingStatusLabel = {
+  pending: "Pending",
+  approved: "Living here",
+  completed: "Moved out",
+  rejected: "Rejected",
+  cancelled: "Cancelled"
+};
+
+const verificationLabel = {
+  verified: "ID verified",
+  pending: "ID check pending",
+  unverified: "ID not verified",
+  rejected: "ID rejected"
+};
+
+const PAST_PREVIEW = 5;
+
+function BookingSummary({ b }) {
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-bold text-slate-950">{b.tenant_name}</span>
+        <Badge tone={b.status === "approved" ? "emerald" : "neutral"}>
+          {bookingStatusLabel[b.status] || b.status}
+        </Badge>
+        <Badge tone={b.tenant_verification === "verified" ? "blue" : "neutral"}>
+          {verificationLabel[b.tenant_verification] || b.tenant_verification}
+        </Badge>
+      </div>
+      <p className="mt-1 text-xs text-slate-600">
+        {b.property_name} - {b.room_title} | Move-in: {formatDate(b.move_in_date)}
+        {b.moved_out_on && <> | Moved out: {formatDate(b.moved_out_on)}</>}
+      </p>
+      {b.message && <p className="mt-1 text-xs text-slate-500">{b.message}</p>}
+      {b.owner_notes && <p className="mt-1 text-xs text-slate-500">Your note: {b.owner_notes}</p>}
+    </div>
+  );
+}
+
 export function OwnerDashboardPage() {
   const [properties, setProperties] = useState([]);
   const [bookings, setBookings] = useState([]);
@@ -170,6 +209,10 @@ export function OwnerDashboardPage() {
   const [editingRoomId, setEditingRoomId] = useState(null);
   const [roomEdit, setRoomEdit] = useState({});
   const [notice, setNotice] = useState("");
+  const [moveOut, setMoveOut] = useState(null);
+  const [addPropOpen, setAddPropOpen] = useState(false);
+  const [addRoomFor, setAddRoomFor] = useState(null);
+  const [showAllPast, setShowAllPast] = useState(false);
   const [error, setError] = useState("");
 
   async function loadAll() {
@@ -212,7 +255,10 @@ export function OwnerDashboardPage() {
       () => apiRequest("/properties", { method: "POST", body: JSON.stringify(propForm) }),
       "Property created and sent for admin approval."
     );
-    if (ok) setPropForm(emptyPropForm);
+    if (ok) {
+      setPropForm(emptyPropForm);
+      setAddPropOpen(false);
+    }
   }
 
   function startEditProperty(prop) {
@@ -249,7 +295,10 @@ export function OwnerDashboardPage() {
         }),
       "Room added to property."
     );
-    if (ok) setRoomForms((prev) => ({ ...prev, [propertyId]: {} }));
+    if (ok) {
+      setRoomForms((prev) => ({ ...prev, [propertyId]: {} }));
+      setAddRoomFor(null);
+    }
   }
 
   function startEditRoom(room) {
@@ -291,6 +340,23 @@ export function OwnerDashboardPage() {
     );
   }
 
+  async function confirmMoveOut(b, e) {
+    e.preventDefault();
+    const ok = await run(
+      () =>
+        apiRequest(`/bookings/${b.id}/move-out`, {
+          method: "PATCH",
+          body: JSON.stringify({ moved_out_on: moveOut.date })
+        }),
+      `${b.tenant_name} marked as moved out. Their bed is free again.`
+    );
+    if (ok) setMoveOut(null);
+  }
+
+  const pendingBookings = bookings.filter((b) => b.status === "pending");
+  const currentTenants = bookings.filter((b) => b.status === "approved");
+  const pastBookings = bookings.filter((b) => !["pending", "approved"].includes(b.status));
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 space-y-8">
       <div>
@@ -313,14 +379,154 @@ export function OwnerDashboardPage() {
         )}
       </div>
 
-      <Card className="p-6">
-        <h2 className="text-lg font-bold text-slate-950">Add New Property</h2>
-        <form onSubmit={createProperty} className="mt-4 grid gap-3 sm:grid-cols-2">
-          <PropertyFields form={propForm} setForm={setPropForm} amenities={amenities} />
-          <div className="sm:col-span-2">
-            <Button type="submit" size="sm">Publish Property</Button>
+      <Card className="p-6 space-y-4">
+        <div>
+          <h2 className="text-lg font-bold text-slate-950">Booking requests</h2>
+          <p className="text-xs text-slate-500">Approve or reject tenants who want to move in.</p>
+        </div>
+        {pendingBookings.length === 0 ? (
+          <p className="text-xs text-slate-500">No requests waiting for a decision.</p>
+        ) : (
+          <div className="space-y-3">
+            {pendingBookings.map((b) => (
+              <div
+                key={b.id}
+                className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-100 bg-slate-50 p-4"
+              >
+                <BookingSummary b={b} />
+                <div className="flex gap-2">
+                  <Button size="sm" onClick={() => updateBookingStatus(b.id, "approved")}>
+                    Approve
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => updateBookingStatus(b.id, "rejected")}
+                  >
+                    Reject
+                  </Button>
+                </div>
+              </div>
+            ))}
           </div>
-        </form>
+        )}
+      </Card>
+
+      <Card className="p-6 space-y-4">
+        <div>
+          <h2 className="text-lg font-bold text-slate-950">Current tenants</h2>
+          <p className="text-xs text-slate-500">
+            When a tenant leaves, mark them as moved out to free their bed.
+          </p>
+        </div>
+        {currentTenants.length === 0 ? (
+          <p className="text-xs text-slate-500">No one is living in your properties right now.</p>
+        ) : (
+          <div className="space-y-3">
+            {currentTenants.map((b) => (
+              <div
+                key={b.id}
+                className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-100 bg-slate-50 p-4"
+              >
+                <BookingSummary b={b} />
+                {moveOut?.id === b.id ? (
+                  <form
+                    onSubmit={(e) => confirmMoveOut(b, e)}
+                    className="flex flex-wrap items-end gap-2"
+                  >
+                    <label className="text-xs text-slate-600">
+                      Moved out on
+                      <input
+                        type="date"
+                        required
+                        value={moveOut.date}
+                        min={b.move_in_date}
+                        max={todayISO()}
+                        onChange={(e) => setMoveOut({ ...moveOut, date: e.target.value })}
+                        className="mt-1 block rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm outline-none focus:border-slate-900"
+                      />
+                    </label>
+                    <Button type="submit" size="sm">
+                      Confirm move-out
+                    </Button>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setMoveOut(null)}>
+                      Keep tenant
+                    </Button>
+                  </form>
+                ) : b.move_in_date > todayISO() ? (
+                  <p className="text-xs text-slate-500">
+                    Moves in on {formatDate(b.move_in_date)}
+                  </p>
+                ) : (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setMoveOut({ id: b.id, date: todayISO() })}
+                  >
+                    Mark moved out
+                  </Button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <Card className="p-6 space-y-4">
+        <div>
+          <h2 className="text-lg font-bold text-slate-950">Past tenants and closed requests</h2>
+          <p className="text-xs text-slate-500">Completed stays, rejected and cancelled requests.</p>
+        </div>
+        {pastBookings.length === 0 ? (
+          <p className="text-xs text-slate-500">Nothing here yet.</p>
+        ) : (
+          <div className="space-y-3">
+            {(showAllPast ? pastBookings : pastBookings.slice(0, PAST_PREVIEW)).map((b) => (
+              <div
+                key={b.id}
+                className="rounded-2xl border border-slate-100 bg-white p-4"
+              >
+                <BookingSummary b={b} />
+              </div>
+            ))}
+            {pastBookings.length > PAST_PREVIEW && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-expanded={showAllPast}
+                onClick={() => setShowAllPast((v) => !v)}
+              >
+                {showAllPast ? "Show fewer" : `Show all ${pastBookings.length}`}
+              </Button>
+            )}
+          </div>
+        )}
+      </Card>
+
+      <Card className="p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-bold text-slate-950">Add New Property</h2>
+          {properties.length > 0 && (
+            <Button
+              type="button"
+              variant={addPropOpen ? "ghost" : "secondary"}
+              size="sm"
+              aria-expanded={addPropOpen}
+              onClick={() => setAddPropOpen((v) => !v)}
+            >
+              {addPropOpen ? "Close form" : "+ Add property"}
+            </Button>
+          )}
+        </div>
+        {(addPropOpen || properties.length === 0) && (
+          <form onSubmit={createProperty} className="mt-4 grid gap-3 sm:grid-cols-2">
+            <PropertyFields form={propForm} setForm={setPropForm} amenities={amenities} />
+            <div className="sm:col-span-2">
+              <Button type="submit" size="sm">Publish Property</Button>
+            </div>
+          </form>
+        )}
       </Card>
 
       <div className="space-y-4">
@@ -414,7 +620,7 @@ export function OwnerDashboardPage() {
                         <button
                           type="button"
                           onClick={() => startEditRoom(room)}
-                          className="text-xs font-semibold text-slate-700 underline underline-offset-2 hover:text-slate-950 cursor-pointer"
+                          className="-my-2 min-h-9 px-2 text-xs font-semibold text-slate-700 underline underline-offset-2 hover:text-slate-950 cursor-pointer"
                         >
                           Edit
                         </button>
@@ -434,81 +640,37 @@ export function OwnerDashboardPage() {
                 )}
               </div>
 
-              <form
-                onSubmit={(e) => addRoom(prop.id, e)}
-                className="grid gap-2 sm:grid-cols-4 border-t border-slate-100 pt-4"
-              >
-                <p className="sm:col-span-4 text-xs font-bold text-slate-950">Add a room</p>
-                <RoomFields
-                  form={{ available_from: todayISO(), ...rf }}
-                  setForm={(next) => setRoomForms({ ...roomForms, [prop.id]: next })}
-                />
-                <div className="sm:col-span-2 flex items-end">
-                  <Button type="submit" variant="secondary" size="sm">
-                    Add room
+              {addRoomFor === prop.id ? (
+                <form
+                  onSubmit={(e) => addRoom(prop.id, e)}
+                  className="grid gap-2 sm:grid-cols-4 border-t border-slate-100 pt-4"
+                >
+                  <p className="sm:col-span-4 text-xs font-bold text-slate-950">Add a room</p>
+                  <RoomFields
+                    form={{ available_from: todayISO(), ...rf }}
+                    setForm={(next) => setRoomForms({ ...roomForms, [prop.id]: next })}
+                  />
+                  <div className="sm:col-span-4 flex flex-wrap items-end gap-2">
+                    <Button type="submit" variant="secondary" size="sm">
+                      Add room
+                    </Button>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setAddRoomFor(null)}>
+                      Cancel
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <div className="border-t border-slate-100 pt-4">
+                  <Button type="button" variant="secondary" size="sm" onClick={() => setAddRoomFor(prop.id)}>
+                    + Add a room
                   </Button>
                 </div>
-              </form>
+              )}
             </Card>
           );
         })}
       </div>
 
-      <Card className="p-6 space-y-4">
-        <h2 className="text-lg font-bold text-slate-950">
-          Booking Requests and Current Tenants
-        </h2>
-        {bookings.length === 0 ? (
-          <p className="text-xs text-slate-500">No booking requests yet.</p>
-        ) : (
-          <div className="space-y-3">
-            {bookings.map((b) => (
-              <div
-                key={b.id}
-                className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-100 bg-slate-50 p-4"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-slate-950">
-                      {b.tenant_name}
-                    </span>
-                    <Badge tone="neutral" className="capitalize">
-                      {b.status}
-                    </Badge>
-                    <Badge tone="blue" className="capitalize">
-                      {b.tenant_verification}
-                    </Badge>
-                  </div>
-                  <p className="mt-1 text-xs text-slate-600">
-                    {b.property_name} - {b.room_title} | Move-in: {formatDate(b.move_in_date)}
-                  </p>
-                  {b.message && (
-                    <p className="mt-1 text-xs text-slate-500">{b.message}</p>
-                  )}
-                </div>
-
-                {b.status === "pending" && (
-                  <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      onClick={() => updateBookingStatus(b.id, "approved")}
-                    >
-                      Approve
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => updateBookingStatus(b.id, "rejected")}
-                    >
-                      Reject
-                    </Button>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
     </div>
   );
 }
