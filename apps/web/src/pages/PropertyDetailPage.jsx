@@ -48,7 +48,7 @@ export function PropertyDetailPage() {
           message
         })
       });
-      setBookingStatus("Booking request sent. Track approval in My Bookings.");
+      setBookingStatus("Booking request sent. You'll get a notification and an email when the owner responds.");
       setMessage("");
     } catch (err) {
       setError(err.message || "Could not submit booking request");
