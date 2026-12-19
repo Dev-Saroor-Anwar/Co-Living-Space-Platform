@@ -32,7 +32,7 @@ function AmenityPicker({ amenities, selected, onToggle }) {
           type="button"
           aria-pressed={selected.includes(a.id)}
           onClick={() => onToggle(a.id)}
-          className={`rounded-full px-3 py-1 text-xs font-medium border cursor-pointer ${
+          className={`min-h-9 rounded-full px-3.5 py-1.5 text-xs font-medium border cursor-pointer ${
             selected.includes(a.id)
               ? "bg-slate-950 text-white border-slate-950"
               : "bg-slate-50 text-slate-600 border-slate-200"
@@ -167,6 +167,15 @@ const bookingStatusLabel = {
   cancelled: "Cancelled"
 };
 
+const verificationLabel = {
+  verified: "ID verified",
+  pending: "ID check pending",
+  unverified: "ID not verified",
+  rejected: "ID rejected"
+};
+
+const PAST_PREVIEW = 5;
+
 function BookingSummary({ b }) {
   return (
     <div>
@@ -175,8 +184,8 @@ function BookingSummary({ b }) {
         <Badge tone={b.status === "approved" ? "emerald" : "neutral"}>
           {bookingStatusLabel[b.status] || b.status}
         </Badge>
-        <Badge tone="blue" className="capitalize">
-          {b.tenant_verification}
+        <Badge tone={b.tenant_verification === "verified" ? "blue" : "neutral"}>
+          {verificationLabel[b.tenant_verification] || b.tenant_verification}
         </Badge>
       </div>
       <p className="mt-1 text-xs text-slate-600">
@@ -201,6 +210,9 @@ export function OwnerDashboardPage() {
   const [roomEdit, setRoomEdit] = useState({});
   const [notice, setNotice] = useState("");
   const [moveOut, setMoveOut] = useState(null);
+  const [addPropOpen, setAddPropOpen] = useState(false);
+  const [addRoomFor, setAddRoomFor] = useState(null);
+  const [showAllPast, setShowAllPast] = useState(false);
   const [error, setError] = useState("");
 
   async function loadAll() {
@@ -243,7 +255,10 @@ export function OwnerDashboardPage() {
       () => apiRequest("/properties", { method: "POST", body: JSON.stringify(propForm) }),
       "Property created and sent for admin approval."
     );
-    if (ok) setPropForm(emptyPropForm);
+    if (ok) {
+      setPropForm(emptyPropForm);
+      setAddPropOpen(false);
+    }
   }
 
   function startEditProperty(prop) {
@@ -280,7 +295,10 @@ export function OwnerDashboardPage() {
         }),
       "Room added to property."
     );
-    if (ok) setRoomForms((prev) => ({ ...prev, [propertyId]: {} }));
+    if (ok) {
+      setRoomForms((prev) => ({ ...prev, [propertyId]: {} }));
+      setAddRoomFor(null);
+    }
   }
 
   function startEditRoom(room) {
@@ -359,147 +377,6 @@ export function OwnerDashboardPage() {
             {error}
           </div>
         )}
-      </div>
-
-      <Card className="p-6">
-        <h2 className="text-lg font-bold text-slate-950">Add New Property</h2>
-        <form onSubmit={createProperty} className="mt-4 grid gap-3 sm:grid-cols-2">
-          <PropertyFields form={propForm} setForm={setPropForm} amenities={amenities} />
-          <div className="sm:col-span-2">
-            <Button type="submit" size="sm">Publish Property</Button>
-          </div>
-        </form>
-      </Card>
-
-      <div className="space-y-4">
-        <h2 className="text-xl font-bold text-slate-950">My Properties & Rooms</h2>
-        {properties.length === 0 && (
-          <p className="text-xs text-slate-500">
-            You have no properties yet. Add one above to start listing rooms.
-          </p>
-        )}
-        {properties.map((prop) => {
-          const rf = roomForms[prop.id] || {};
-          const isEditingProp = editingPropId === prop.id;
-          return (
-            <Card key={prop.id} className="p-6 space-y-4">
-              {isEditingProp ? (
-                <form onSubmit={(e) => saveProperty(prop.id, e)} className="grid gap-3 sm:grid-cols-2">
-                  <h3 className="sm:col-span-2 text-sm font-bold text-slate-950">
-                    Edit property details
-                  </h3>
-                  <PropertyFields form={propEdit} setForm={setPropEdit} amenities={amenities} />
-                  <div className="sm:col-span-2 flex gap-2">
-                    <Button type="submit" size="sm">Save changes</Button>
-                    <Button type="button" variant="ghost" size="sm" onClick={() => setEditingPropId(null)}>
-                      Cancel
-                    </Button>
-                  </div>
-                </form>
-              ) : (
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-lg font-bold text-slate-950">{prop.name}</h3>
-                    <p className="text-xs text-slate-500">
-                      {prop.address}, {prop.city}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge
-                      tone={prop.approval_status === "approved" ? "emerald" : "blue"}
-                      className="capitalize"
-                    >
-                      {prop.approval_status}
-                    </Badge>
-                    <Button variant="secondary" size="sm" onClick={() => startEditProperty(prop)}>
-                      Edit property
-                    </Button>
-                  </div>
-                </div>
-              )}
-
-              <div className="grid gap-2 sm:grid-cols-2">
-                {(prop.rooms || []).map((room) =>
-                  editingRoomId === room.id ? (
-                    <form
-                      key={room.id}
-                      onSubmit={(e) => saveRoom(room.id, e)}
-                      className="sm:col-span-2 grid gap-2 sm:grid-cols-4 rounded-2xl border border-slate-300 bg-slate-50 p-3.5"
-                    >
-                      <p className="sm:col-span-4 text-xs font-bold text-slate-950">Edit room</p>
-                      <RoomFields
-                        form={roomEdit}
-                        setForm={setRoomEdit}
-                        minCapacity={Math.max(1, roomEdit.occupied_count || 0)}
-                      />
-                      <label className="sm:col-span-4 flex items-center gap-2 text-xs text-slate-700">
-                        <input
-                          type="checkbox"
-                          checked={!!roomEdit.is_available}
-                          onChange={(e) => setRoomEdit({ ...roomEdit, is_available: e.target.checked })}
-                        />
-                        Accepting booking requests
-                        {roomEdit.occupied_count > 0 && (
-                          <span className="text-slate-400">
-                            ({roomEdit.occupied_count} current tenant(s), so capacity can't go below that)
-                          </span>
-                        )}
-                      </label>
-                      <div className="sm:col-span-4 flex gap-2">
-                        <Button type="submit" size="sm">Save room</Button>
-                        <Button type="button" variant="ghost" size="sm" onClick={() => setEditingRoomId(null)}>
-                          Cancel
-                        </Button>
-                      </div>
-                    </form>
-                  ) : (
-                    <div
-                      key={room.id}
-                      className="rounded-2xl border border-slate-100 bg-slate-50 p-3.5 text-xs"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="font-semibold text-slate-900">{room.title}</p>
-                        <button
-                          type="button"
-                          onClick={() => startEditRoom(room)}
-                          className="text-xs font-semibold text-slate-700 underline underline-offset-2 hover:text-slate-950 cursor-pointer"
-                        >
-                          Edit
-                        </button>
-                      </div>
-                      <p className="text-slate-500 capitalize">
-                        {room.room_type} | ${room.rent_monthly}/mo | Deposit ${room.deposit_amount}
-                      </p>
-                      <p className="mt-1 text-slate-600">
-                        Occupied: {room.occupied_count}/{room.capacity} | Available from{" "}
-                        {formatDate(room.available_from)}
-                      </p>
-                      {!room.is_available && (
-                        <p className="mt-1 font-medium text-amber-700">Not accepting bookings</p>
-                      )}
-                    </div>
-                  )
-                )}
-              </div>
-
-              <form
-                onSubmit={(e) => addRoom(prop.id, e)}
-                className="grid gap-2 sm:grid-cols-4 border-t border-slate-100 pt-4"
-              >
-                <p className="sm:col-span-4 text-xs font-bold text-slate-950">Add a room</p>
-                <RoomFields
-                  form={{ available_from: todayISO(), ...rf }}
-                  setForm={(next) => setRoomForms({ ...roomForms, [prop.id]: next })}
-                />
-                <div className="sm:col-span-2 flex items-end">
-                  <Button type="submit" variant="secondary" size="sm">
-                    Add room
-                  </Button>
-                </div>
-              </form>
-            </Card>
-          );
-        })}
       </div>
 
       <Card className="p-6 space-y-4">
@@ -604,7 +481,7 @@ export function OwnerDashboardPage() {
           <p className="text-xs text-slate-500">Nothing here yet.</p>
         ) : (
           <div className="space-y-3">
-            {pastBookings.map((b) => (
+            {(showAllPast ? pastBookings : pastBookings.slice(0, PAST_PREVIEW)).map((b) => (
               <div
                 key={b.id}
                 className="rounded-2xl border border-slate-100 bg-white p-4"
@@ -612,9 +489,188 @@ export function OwnerDashboardPage() {
                 <BookingSummary b={b} />
               </div>
             ))}
+            {pastBookings.length > PAST_PREVIEW && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-expanded={showAllPast}
+                onClick={() => setShowAllPast((v) => !v)}
+              >
+                {showAllPast ? "Show fewer" : `Show all ${pastBookings.length}`}
+              </Button>
+            )}
           </div>
         )}
       </Card>
+
+      <Card className="p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-bold text-slate-950">Add New Property</h2>
+          {properties.length > 0 && (
+            <Button
+              type="button"
+              variant={addPropOpen ? "ghost" : "secondary"}
+              size="sm"
+              aria-expanded={addPropOpen}
+              onClick={() => setAddPropOpen((v) => !v)}
+            >
+              {addPropOpen ? "Close form" : "+ Add property"}
+            </Button>
+          )}
+        </div>
+        {(addPropOpen || properties.length === 0) && (
+          <form onSubmit={createProperty} className="mt-4 grid gap-3 sm:grid-cols-2">
+            <PropertyFields form={propForm} setForm={setPropForm} amenities={amenities} />
+            <div className="sm:col-span-2">
+              <Button type="submit" size="sm">Publish Property</Button>
+            </div>
+          </form>
+        )}
+      </Card>
+
+      <div className="space-y-4">
+        <h2 className="text-xl font-bold text-slate-950">My Properties & Rooms</h2>
+        {properties.length === 0 && (
+          <p className="text-xs text-slate-500">
+            You have no properties yet. Add one above to start listing rooms.
+          </p>
+        )}
+        {properties.map((prop) => {
+          const rf = roomForms[prop.id] || {};
+          const isEditingProp = editingPropId === prop.id;
+          return (
+            <Card key={prop.id} className="p-6 space-y-4">
+              {isEditingProp ? (
+                <form onSubmit={(e) => saveProperty(prop.id, e)} className="grid gap-3 sm:grid-cols-2">
+                  <h3 className="sm:col-span-2 text-sm font-bold text-slate-950">
+                    Edit property details
+                  </h3>
+                  <PropertyFields form={propEdit} setForm={setPropEdit} amenities={amenities} />
+                  <div className="sm:col-span-2 flex gap-2">
+                    <Button type="submit" size="sm">Save changes</Button>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setEditingPropId(null)}>
+                      Cancel
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-lg font-bold text-slate-950">{prop.name}</h3>
+                    <p className="text-xs text-slate-500">
+                      {prop.address}, {prop.city}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge
+                      tone={prop.approval_status === "approved" ? "emerald" : "blue"}
+                      className="capitalize"
+                    >
+                      {prop.approval_status}
+                    </Badge>
+                    <Button variant="secondary" size="sm" onClick={() => startEditProperty(prop)}>
+                      Edit property
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              <div className="grid gap-2 sm:grid-cols-2">
+                {(prop.rooms || []).map((room) =>
+                  editingRoomId === room.id ? (
+                    <form
+                      key={room.id}
+                      onSubmit={(e) => saveRoom(room.id, e)}
+                      className="sm:col-span-2 grid gap-2 sm:grid-cols-4 rounded-2xl border border-slate-300 bg-slate-50 p-3.5"
+                    >
+                      <p className="sm:col-span-4 text-xs font-bold text-slate-950">Edit room</p>
+                      <RoomFields
+                        form={roomEdit}
+                        setForm={setRoomEdit}
+                        minCapacity={Math.max(1, roomEdit.occupied_count || 0)}
+                      />
+                      <label className="sm:col-span-4 flex items-center gap-2 text-xs text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={!!roomEdit.is_available}
+                          onChange={(e) => setRoomEdit({ ...roomEdit, is_available: e.target.checked })}
+                        />
+                        Accepting booking requests
+                        {roomEdit.occupied_count > 0 && (
+                          <span className="text-slate-400">
+                            ({roomEdit.occupied_count} current tenant(s), so capacity can't go below that)
+                          </span>
+                        )}
+                      </label>
+                      <div className="sm:col-span-4 flex gap-2">
+                        <Button type="submit" size="sm">Save room</Button>
+                        <Button type="button" variant="ghost" size="sm" onClick={() => setEditingRoomId(null)}>
+                          Cancel
+                        </Button>
+                      </div>
+                    </form>
+                  ) : (
+                    <div
+                      key={room.id}
+                      className="rounded-2xl border border-slate-100 bg-slate-50 p-3.5 text-xs"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="font-semibold text-slate-900">{room.title}</p>
+                        <button
+                          type="button"
+                          onClick={() => startEditRoom(room)}
+                          className="-my-2 min-h-9 px-2 text-xs font-semibold text-slate-700 underline underline-offset-2 hover:text-slate-950 cursor-pointer"
+                        >
+                          Edit
+                        </button>
+                      </div>
+                      <p className="text-slate-500 capitalize">
+                        {room.room_type} | ${room.rent_monthly}/mo | Deposit ${room.deposit_amount}
+                      </p>
+                      <p className="mt-1 text-slate-600">
+                        Occupied: {room.occupied_count}/{room.capacity} | Available from{" "}
+                        {formatDate(room.available_from)}
+                      </p>
+                      {!room.is_available && (
+                        <p className="mt-1 font-medium text-amber-700">Not accepting bookings</p>
+                      )}
+                    </div>
+                  )
+                )}
+              </div>
+
+              {addRoomFor === prop.id ? (
+                <form
+                  onSubmit={(e) => addRoom(prop.id, e)}
+                  className="grid gap-2 sm:grid-cols-4 border-t border-slate-100 pt-4"
+                >
+                  <p className="sm:col-span-4 text-xs font-bold text-slate-950">Add a room</p>
+                  <RoomFields
+                    form={{ available_from: todayISO(), ...rf }}
+                    setForm={(next) => setRoomForms({ ...roomForms, [prop.id]: next })}
+                  />
+                  <div className="sm:col-span-4 flex flex-wrap items-end gap-2">
+                    <Button type="submit" variant="secondary" size="sm">
+                      Add room
+                    </Button>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setAddRoomFor(null)}>
+                      Cancel
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <div className="border-t border-slate-100 pt-4">
+                  <Button type="button" variant="secondary" size="sm" onClick={() => setAddRoomFor(prop.id)}>
+                    + Add a room
+                  </Button>
+                </div>
+              )}
+            </Card>
+          );
+        })}
+      </div>
+
     </div>
   );
 }

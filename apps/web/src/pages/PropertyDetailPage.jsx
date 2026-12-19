@@ -90,7 +90,7 @@ export function PropertyDetailPage() {
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 space-y-6">
       <Link
         to="/spaces"
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-950"
+        className="inline-flex min-h-9 items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-950"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
         Back to all spaces
