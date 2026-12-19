@@ -52,3 +52,15 @@ describe("bookingNotifications", () => {
     expect(bookingNotifications("something", ctx)).toEqual([]);
   });
 });
+
+describe("bookingNotifications moved_out", () => {
+  it("tells the tenant their stay ended, with the date", () => {
+    const list = bookingNotifications("moved_out", { ...ctx, moved_out_on: "2027-03-01" });
+    expect(list).toHaveLength(1);
+    expect(list[0].userId).toBe(11);
+    expect(list[0].type).toBe("booking_completed");
+    expect(list[0].title).toBe("Your stay at Green Nest has ended");
+    expect(list[0].body).toContain("2027-03-01");
+    expect(list[0].link).toBe("/bookings");
+  });
+});
