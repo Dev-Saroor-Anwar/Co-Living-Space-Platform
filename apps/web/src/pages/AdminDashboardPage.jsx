@@ -255,7 +255,7 @@ export function AdminDashboardPage() {
             key={item.id}
             type="button"
             onClick={() => setTab(item.id)}
-            className={`rounded-full px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+            className={`min-h-9 rounded-full px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
               tab === item.id
                 ? "bg-slate-950 text-white"
                 : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"

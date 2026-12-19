@@ -68,12 +68,12 @@ export function Footer() {
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-900">
                   {col.title}
                 </h3>
-                <ul className="mt-3.5 space-y-2.5">
+                <ul className="mt-2.5 space-y-0.5">
                   {col.links.map((item) => (
                     <li key={item.label}>
                       <Link
                         to={item.to}
-                        className="text-sm text-slate-500 transition-colors hover:text-slate-900"
+                        className="inline-block py-1.5 text-sm text-slate-500 transition-colors hover:text-slate-900"
                       >
                         {item.label}
                       </Link>
