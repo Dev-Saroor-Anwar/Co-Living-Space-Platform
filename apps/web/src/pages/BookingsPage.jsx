@@ -10,7 +10,16 @@ const statusTone = {
   pending: "blue",
   approved: "emerald",
   rejected: "neutral",
-  cancelled: "neutral"
+  cancelled: "neutral",
+  completed: "purple"
+};
+
+const statusLabel = {
+  pending: "Pending",
+  approved: "Approved",
+  rejected: "Rejected",
+  cancelled: "Cancelled",
+  completed: "Moved out"
 };
 
 export function BookingsPage() {
@@ -83,11 +92,12 @@ export function BookingsPage() {
             <Card key={b.id} className="p-5 flex flex-wrap items-center justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2">
-                  <Badge tone={statusTone[b.status] || "neutral"} className="capitalize">
-                    {b.status}
+                  <Badge tone={statusTone[b.status] || "neutral"}>
+                    {statusLabel[b.status] || b.status}
                   </Badge>
                   <span className="text-xs text-slate-400">
                     Move-in: {formatDate(b.move_in_date)}
+                    {b.moved_out_on && <> · Moved out: {formatDate(b.moved_out_on)}</>}
                   </span>
                 </div>
                 <h2 className="mt-2 text-base font-bold text-slate-950">
