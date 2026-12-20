@@ -128,7 +128,7 @@ export function NotificationBell() {
           ref={panelRef}
           role="dialog"
           aria-label="Notifications"
-          className="absolute right-0 z-50 mt-2 w-[22rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl"
+          className="fixed inset-x-4 top-16 z-50 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-[22rem]"
         >
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
             <p className="text-sm font-semibold text-slate-950">Notifications</p>
@@ -136,14 +136,14 @@ export function NotificationBell() {
               <button
                 type="button"
                 onClick={markAllRead}
-                className="text-xs font-medium text-indigo-700 hover:underline"
+                className="min-h-9 px-1 text-xs font-medium text-indigo-700 hover:underline"
               >
                 Mark all as read
               </button>
             )}
           </div>
 
-          <div className="max-h-[24rem] overflow-y-auto">
+          <div className="max-h-[min(24rem,calc(100vh-9rem))] overflow-y-auto">
             {error && items.length === 0 ? (
               <div className="px-4 py-6 text-center text-sm text-slate-500">
                 Couldn't load notifications.{" "}
