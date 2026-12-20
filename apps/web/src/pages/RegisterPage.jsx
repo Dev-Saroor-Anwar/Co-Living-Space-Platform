@@ -48,7 +48,7 @@ export function RegisterPage() {
         <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-950">
           Create your CoLiving account
         </h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-slate-600">
           Join as a tenant to find verified rooms and roommates, or as a property owner.
         </p>
 
@@ -78,10 +78,11 @@ export function RegisterPage() {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-medium text-slate-700">
+              <label htmlFor="register-full-name" className="block text-xs font-medium text-slate-700">
                 Full name
               </label>
               <input
+                id="register-full-name"
                 type="text"
                 required
                 value={form.name}
@@ -92,10 +93,11 @@ export function RegisterPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700">
+              <label htmlFor="register-phone-number" className="block text-xs font-medium text-slate-700">
                 Phone number
               </label>
               <input
+                id="register-phone-number"
                 type="tel"
                 value={form.phone}
                 onChange={(e) => updateField("phone", e.target.value)}
@@ -106,10 +108,11 @@ export function RegisterPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700">
+            <label htmlFor="register-email-address" className="block text-xs font-medium text-slate-700">
               Email address
             </label>
             <input
+                id="register-email-address"
               type="email"
               required
               value={form.email}
@@ -121,10 +124,11 @@ export function RegisterPage() {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-medium text-slate-700">
+              <label htmlFor="register-gender" className="block text-xs font-medium text-slate-700">
                 Gender
               </label>
               <select
+                id="register-gender"
                 value={form.gender}
                 onChange={(e) => updateField("gender", e.target.value)}
                 className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-slate-900 focus:bg-white"
@@ -136,10 +140,11 @@ export function RegisterPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700">
+              <label htmlFor="register-occupation" className="block text-xs font-medium text-slate-700">
                 Occupation
               </label>
               <select
+                id="register-occupation"
                 value={form.occupation}
                 onChange={(e) => updateField("occupation", e.target.value)}
                 className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-slate-900 focus:bg-white"
@@ -151,10 +156,11 @@ export function RegisterPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700">
+            <label htmlFor="register-password-min-6-characters" className="block text-xs font-medium text-slate-700">
               Password (min 6 characters)
             </label>
             <input
+                id="register-password-min-6-characters"
               type="password"
               required
               minLength={6}
@@ -170,7 +176,7 @@ export function RegisterPage() {
           </Button>
         </form>
 
-        <p className="mt-6 text-center text-xs text-slate-500">
+        <p className="mt-6 text-center text-xs text-slate-600">
           Already have an account?{" "}
           <Link to="/login" className="font-semibold text-slate-950 hover:underline">
             Sign in

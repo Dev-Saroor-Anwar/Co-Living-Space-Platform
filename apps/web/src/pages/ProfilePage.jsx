@@ -158,8 +158,9 @@ export function ProfilePage() {
           <h2 className="text-lg font-bold text-slate-950">Personal Details</h2>
           <form onSubmit={saveProfile} className="mt-4 space-y-3.5">
             <div>
-              <label className="block text-xs font-medium text-slate-700">Name</label>
+              <label htmlFor="profile-name" className="block text-xs font-medium text-slate-700">Name</label>
               <input
+                id="profile-name"
                 type="text"
                 required
                 value={profile.name}
@@ -169,8 +170,9 @@ export function ProfilePage() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700">Phone</label>
+                <label htmlFor="profile-phone" className="block text-xs font-medium text-slate-700">Phone</label>
                 <input
+                id="profile-phone"
                   type="text"
                   value={profile.phone}
                   onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
@@ -178,8 +180,9 @@ export function ProfilePage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700">Occupation</label>
+                <label htmlFor="profile-occupation" className="block text-xs font-medium text-slate-700">Occupation</label>
                 <select
+                id="profile-occupation"
                   value={profile.occupation}
                   onChange={(e) => setProfile({ ...profile, occupation: e.target.value })}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-slate-900 focus:bg-white"
@@ -190,8 +193,9 @@ export function ProfilePage() {
               </div>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Short Bio</label>
+              <label htmlFor="profile-short-bio" className="block text-xs font-medium text-slate-700">Short Bio</label>
               <textarea
+                id="profile-short-bio"
                 rows={3}
                 value={profile.bio}
                 onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
@@ -206,7 +210,7 @@ export function ProfilePage() {
         <Card className="p-6 space-y-6">
           <div>
             <h2 className="text-lg font-bold text-slate-950">Profile Verification</h2>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-slate-600">
               Submit a government ID or student ID link/reference for admin verification.
             </p>
             <form onSubmit={submitVerification} className="mt-4 space-y-3">
@@ -271,13 +275,14 @@ export function ProfilePage() {
       {user?.role === "tenant" && (
         <Card className="p-6">
           <h2 className="text-lg font-bold text-slate-950">Roommate Preferences</h2>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-slate-600">
             Used to calculate compatibility scores with other tenants.
           </p>
           <form onSubmit={savePreferences} className="mt-5 grid gap-4 sm:grid-cols-3">
             <div>
-              <label className="block text-xs font-medium text-slate-700">Preferred City</label>
+              <label htmlFor="profile-preferred-city" className="block text-xs font-medium text-slate-700">Preferred City</label>
               <input
+                id="profile-preferred-city"
                 type="text"
                 value={prefs.preferred_city || ""}
                 onChange={(e) => setPrefs({ ...prefs, preferred_city: e.target.value })}
@@ -286,8 +291,9 @@ export function ProfilePage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Min Budget ($)</label>
+              <label htmlFor="profile-min-budget" className="block text-xs font-medium text-slate-700">Min Budget ($)</label>
               <input
+                id="profile-min-budget"
                 type="number"
                 value={prefs.budget_min}
                 onChange={(e) => setPrefs({ ...prefs, budget_min: e.target.value })}
@@ -295,8 +301,9 @@ export function ProfilePage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Max Budget ($)</label>
+              <label htmlFor="profile-max-budget" className="block text-xs font-medium text-slate-700">Max Budget ($)</label>
               <input
+                id="profile-max-budget"
                 type="number"
                 value={prefs.budget_max}
                 onChange={(e) => setPrefs({ ...prefs, budget_max: e.target.value })}
@@ -305,8 +312,9 @@ export function ProfilePage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700">Room Type</label>
+              <label htmlFor="profile-room-type" className="block text-xs font-medium text-slate-700">Room Type</label>
               <select
+                id="profile-room-type"
                 value={prefs.preferred_room_type}
                 onChange={(e) => setPrefs({ ...prefs, preferred_room_type: e.target.value })}
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
@@ -317,8 +325,9 @@ export function ProfilePage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Sleep Schedule</label>
+              <label htmlFor="profile-sleep-schedule" className="block text-xs font-medium text-slate-700">Sleep Schedule</label>
               <select
+                id="profile-sleep-schedule"
                 value={prefs.sleep_schedule}
                 onChange={(e) => setPrefs({ ...prefs, sleep_schedule: e.target.value })}
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
@@ -329,8 +338,9 @@ export function ProfilePage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Cleanliness (1 to 5)</label>
+              <label htmlFor="profile-cleanliness-1-to-5" className="block text-xs font-medium text-slate-700">Cleanliness (1 to 5)</label>
               <input
+                id="profile-cleanliness-1-to-5"
                 type="number"
                 min={1}
                 max={5}

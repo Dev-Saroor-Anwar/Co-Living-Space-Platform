@@ -74,7 +74,7 @@ export function LoginPage() {
         <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-950">
           Sign in to CoLiving
         </h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-slate-600">
           Access your shared room bookings, roommate matches, or property dashboard.
         </p>
 
@@ -86,10 +86,11 @@ export function LoginPage() {
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
-            <label className="block text-xs font-medium text-slate-700">
+            <label htmlFor="login-email-address" className="block text-xs font-medium text-slate-700">
               Email address
             </label>
             <input
+                id="login-email-address"
               type="email"
               required
               value={email}
@@ -100,10 +101,11 @@ export function LoginPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700">
+            <label htmlFor="login-password" className="block text-xs font-medium text-slate-700">
               Password
             </label>
             <input
+                id="login-password"
               type="password"
               required
               value={password}
@@ -120,7 +122,7 @@ export function LoginPage() {
 
         {SHOW_DEMO_ACCOUNTS && (
         <div className="mt-6 border-t border-slate-100 pt-5">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
             Demo Accounts (Seed Data)
           </p>
           <div className="mt-2.5 flex flex-wrap gap-2">
@@ -142,7 +144,7 @@ export function LoginPage() {
         </div>
         )}
 
-        <p className="mt-6 text-center text-xs text-slate-500">
+        <p className="mt-6 text-center text-xs text-slate-600">
           New here?{" "}
           <Link to="/register" className="font-semibold text-slate-950 hover:underline">
             Create an account
