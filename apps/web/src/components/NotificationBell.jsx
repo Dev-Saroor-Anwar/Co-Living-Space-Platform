@@ -145,16 +145,16 @@ export function NotificationBell() {
 
           <div className="max-h-[min(24rem,calc(100vh-9rem))] overflow-y-auto">
             {error && items.length === 0 ? (
-              <div className="px-4 py-6 text-center text-sm text-slate-500">
+              <div className="px-4 py-6 text-center text-sm text-slate-600">
                 Couldn't load notifications.{" "}
                 <button type="button" onClick={load} className="font-medium text-slate-900 underline">
                   Try again
                 </button>
               </div>
             ) : !loaded ? (
-              <p className="px-4 py-6 text-center text-sm text-slate-500">Loading…</p>
+              <p className="px-4 py-6 text-center text-sm text-slate-600">Loading…</p>
             ) : items.length === 0 ? (
-              <p className="px-4 py-6 text-center text-sm text-slate-500">
+              <p className="px-4 py-6 text-center text-sm text-slate-600">
                 No notifications yet. Booking updates will show up here.
               </p>
             ) : (
@@ -176,11 +176,11 @@ export function NotificationBell() {
                           {!n.read_at && <span className="sr-only"> (unread)</span>}
                         </span>
                         {n.body && (
-                          <span className="mt-0.5 block text-xs leading-relaxed text-slate-500 line-clamp-2">
+                          <span className="mt-0.5 block text-xs leading-relaxed text-slate-600 line-clamp-2">
                             {n.body}
                           </span>
                         )}
-                        <span className="mt-1 block text-[11px] text-slate-400">{timeAgo(n.created_at)}</span>
+                        <span className="mt-1 block text-[11px] text-slate-500">{timeAgo(n.created_at)}</span>
                       </span>
                     </button>
                   </li>
