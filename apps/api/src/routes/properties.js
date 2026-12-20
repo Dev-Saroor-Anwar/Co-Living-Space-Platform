@@ -1,6 +1,7 @@
 import { Router } from "express";
 import pool from "../db/pool.js";
-import { authenticate, authorize } from "../middleware/auth.js";
+import { authenticate, authorize, optionalAuth } from "../middleware/auth.js";
+import { calculateCompatibility } from "../utils/compatibility.js";
 
 const router = Router();
 
@@ -125,7 +126,7 @@ router.get("/owner/mine", authenticate, authorize("owner", "admin"), async (req,
   }
 });
 
-router.get("/:id", async (req, res, next) => {
+router.get("/:id", optionalAuth, async (req, res, next) => {
   try {
     const propRes = await pool.query(
       `SELECT p.*,
@@ -158,7 +159,9 @@ router.get("/:id", async (req, res, next) => {
 
     const residentsRes = await pool.query(
       `SELECT DISTINCT u.id, u.name, u.occupation, u.gender, u.verification_status,
-              rp.sleep_schedule, rp.cleanliness_level
+              rp.id IS NOT NULL AS has_preferences,
+              rp.budget_min, rp.budget_max, rp.preferred_city, rp.sleep_schedule,
+              rp.cleanliness_level, rp.smoking, rp.pets, rp.work_from_home, rp.guests_policy
        FROM bookings b
        JOIN rooms r ON r.id = b.room_id
        JOIN users u ON u.id = b.tenant_id
@@ -167,11 +170,46 @@ router.get("/:id", async (req, res, next) => {
       [req.params.id]
     );
 
+    // Logged-in tenants see how well they match each current roommate (the
+    // "check roommate compatibility" step before booking). Scores need
+    // preferences on both sides; otherwise the score is left out.
+    let myPrefs = null;
+    const isTenant = req.user?.role === "tenant";
+    if (isTenant) {
+      const prefRes = await pool.query(
+        "SELECT * FROM roommate_preferences WHERE user_id = $1",
+        [req.user.id]
+      );
+      myPrefs = prefRes.rows[0] || null;
+    }
+
+    const residents = residentsRes.rows.map((row) => {
+      const resident = {
+        id: row.id,
+        name: row.name,
+        occupation: row.occupation,
+        gender: row.gender,
+        verification_status: row.verification_status,
+        sleep_schedule: row.sleep_schedule,
+        cleanliness_level: row.cleanliness_level,
+        is_you: isTenant && row.id === req.user.id,
+        compatibility_score: null,
+        compatibility_highlights: []
+      };
+      if (myPrefs && row.has_preferences && !resident.is_you) {
+        const match = calculateCompatibility(myPrefs, row);
+        resident.compatibility_score = match.score;
+        resident.compatibility_highlights = match.highlights;
+      }
+      return resident;
+    });
+
     return res.json({
       property: propRes.rows[0],
       rooms: roomsRes.rows,
       amenities: amenitiesRes.rows,
-      current_residents: residentsRes.rows
+      current_residents: residents,
+      viewer_has_preferences: isTenant ? Boolean(myPrefs) : null
     });
   } catch (err) {
     return next(err);

@@ -41,20 +41,24 @@ router.get("/kpis", async (req, res, next) => {
       ),
       pool.query(
         `SELECT COUNT(*)::int AS total_bookings,
-                COUNT(*) FILTER (WHERE status = 'approved')::int AS approved_bookings
+                COUNT(*) FILTER (WHERE status IN ('approved', 'completed'))::int AS approved_bookings
          FROM bookings`
       ),
       // A successful roommate match is a pair of different tenants who both hold
-      // an approved booking in the same property, i.e. they actually live together.
+      // an approved or completed booking in the same property with overlapping
+      // stays, i.e. they live or lived together.
       pool.query(
         `SELECT COUNT(*)::int AS successful_matches
          FROM (
            SELECT DISTINCT a.tenant_id AS tenant_a, b.tenant_id AS tenant_b
            FROM bookings a
            JOIN rooms ra ON ra.id = a.room_id
-           JOIN bookings b ON b.tenant_id > a.tenant_id AND b.status = 'approved'
+           JOIN bookings b ON b.tenant_id > a.tenant_id AND b.status IN ('approved', 'completed')
            JOIN rooms rb ON rb.id = b.room_id AND rb.property_id = ra.property_id
-           WHERE a.status = 'approved'
+           WHERE a.status IN ('approved', 'completed')
+             -- their stays overlap (a stay with no move-out date is still ongoing)
+             AND (a.moved_out_on IS NULL OR a.moved_out_on >= b.move_in_date)
+             AND (b.moved_out_on IS NULL OR b.moved_out_on >= a.move_in_date)
          ) pairs`
       )
     ]);
@@ -116,7 +120,7 @@ router.get("/demand", async (req, res, next) => {
                   COUNT(*)::int AS requests_total,
                   COUNT(*) FILTER (WHERE b.created_at >= NOW() - INTERVAL '30 days')::int AS requests_30d,
                   COUNT(*) FILTER (WHERE b.status = 'pending')::int AS pending,
-                  COUNT(*) FILTER (WHERE b.status = 'approved')::int AS approved
+                  COUNT(*) FILTER (WHERE b.status IN ('approved', 'completed'))::int AS approved
            FROM bookings b
            JOIN rooms r ON r.id = b.room_id
            JOIN properties p ON p.id = r.property_id

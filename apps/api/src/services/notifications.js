@@ -37,7 +37,7 @@ async function emailUser(userId, { title, body, link }) {
 // Everything needed to describe a booking in a notification.
 export async function bookingContext(bookingId) {
   const result = await pool.query(
-    `SELECT b.id, b.status, b.move_in_date, b.owner_notes, b.tenant_id,
+    `SELECT b.id, b.status, b.move_in_date, b.moved_out_on, b.owner_notes, b.tenant_id,
             r.title AS room_title,
             p.name AS property_name, p.owner_id,
             t.name AS tenant_name
@@ -112,6 +112,16 @@ export function bookingNotifications(event, ctx, { actorRole } = {}) {
       }
       return list;
     }
+    case "moved_out":
+      return [
+        {
+          userId: ctx.tenant_id,
+          type: "booking_completed",
+          title: `Your stay at ${ctx.property_name} has ended`,
+          body: `The owner marked you as moved out of ${place} on ${ctx.moved_out_on}. Thanks for staying! You can find your next place any time.`,
+          link: "/bookings"
+        }
+      ];
     default:
       return [];
   }

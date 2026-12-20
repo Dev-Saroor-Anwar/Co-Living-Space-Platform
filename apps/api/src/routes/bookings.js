@@ -193,4 +193,84 @@ router.patch("/:id/status", authenticate, async (req, res, next) => {
   }
 });
 
+// Owner (or admin) marks a current tenant as moved out. The stay becomes
+// 'completed', the bed is freed and the tenant is notified.
+router.patch("/:id/move-out", authenticate, authorize("owner", "admin"), async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    const { moved_out_on } = req.body || {};
+    if (moved_out_on !== undefined && moved_out_on !== null && moved_out_on !== "" &&
+        !/^\d{4}-\d{2}-\d{2}$/.test(String(moved_out_on))) {
+      return res.status(400).json({ message: "Move-out date must be a date like 2027-01-31" });
+    }
+
+    await client.query("BEGIN");
+
+    const bookingRes = await client.query(
+      `SELECT b.*, p.owner_id,
+              COALESCE(NULLIF($2, '')::date, CURRENT_DATE) AS out_date,
+              CURRENT_DATE AS today
+       FROM bookings b
+       JOIN rooms r ON r.id = b.room_id
+       JOIN properties p ON p.id = r.property_id
+       WHERE b.id = $1
+       FOR UPDATE OF b, r`,
+      [req.params.id, moved_out_on ? String(moved_out_on) : ""]
+    );
+    const booking = bookingRes.rows[0];
+    if (!booking) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ message: "Booking not found" });
+    }
+    if (booking.owner_id !== req.user.id && req.user.role !== "admin") {
+      await client.query("ROLLBACK");
+      return res.status(403).json({ message: "Only the property owner can move a tenant out" });
+    }
+    if (booking.status !== "approved") {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ message: "Only current tenants (approved bookings) can be moved out" });
+    }
+    if (booking.out_date > booking.today) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ message: "Move-out date can't be in the future" });
+    }
+    if (booking.out_date < booking.move_in_date) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({
+        message: "Move-out date can't be before the move-in date. If the tenant never moved in, ask them to cancel the booking."
+      });
+    }
+
+    // Free the bed. If the room was closed only because it was full, reopen it;
+    // if the owner had paused it on purpose, leave it paused.
+    await client.query(
+      `UPDATE rooms
+       SET is_available = CASE WHEN occupied_count >= capacity THEN TRUE ELSE is_available END,
+           occupied_count = GREATEST(0, occupied_count - 1)
+       WHERE id = $1`,
+      [booking.room_id]
+    );
+
+    const updated = await client.query(
+      `UPDATE bookings
+       SET status = 'completed', moved_out_on = $2, updated_at = NOW()
+       WHERE id = $1
+       RETURNING *`,
+      [booking.id, booking.out_date]
+    );
+
+    await client.query("COMMIT");
+    await notifyBookingEvent("moved_out", booking.id);
+    return res.json({ booking: updated.rows[0] });
+  } catch (err) {
+    await client.query("ROLLBACK");
+    if (err.code === "22007" || err.code === "22008") {
+      return res.status(400).json({ message: "Move-out date is not a valid date" });
+    }
+    return next(err);
+  } finally {
+    client.release();
+  }
+});
+
 export default router;
