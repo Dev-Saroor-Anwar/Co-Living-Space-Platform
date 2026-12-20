@@ -89,7 +89,7 @@ export function SpacesPage() {
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">
           Explore Shared Spaces
         </h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-slate-600">
           Filter approved co-living rooms and apartments by budget, location,
           room type, gender preference, and amenities.
         </p>
@@ -98,11 +98,12 @@ export function SpacesPage() {
       <Card className="p-5">
         <form onSubmit={handleSearch} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="lg:col-span-2 relative">
-            <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
+            <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" />
             <input
               type="text"
               value={filters.q}
               onChange={(e) => updateFilter("q", e.target.value)}
+              aria-label="Search by name, area or city"
               placeholder="Search name, area, or city"
               className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 py-2.5 text-sm outline-none focus:border-slate-900 focus:bg-white"
             />
@@ -129,6 +130,7 @@ export function SpacesPage() {
           />
 
           <select
+            aria-label="Room type"
             value={filters.roomType}
             onChange={(e) => updateFilter("roomType", e.target.value)}
             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-slate-900 focus:bg-white"
@@ -139,6 +141,7 @@ export function SpacesPage() {
           </select>
 
           <select
+            aria-label="Gender preference"
             value={filters.gender}
             onChange={(e) => updateFilter("gender", e.target.value)}
             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-slate-900 focus:bg-white"
@@ -150,6 +153,7 @@ export function SpacesPage() {
           </select>
 
           <select
+            aria-label="Amenity"
             value={filters.amenity}
             onChange={(e) => updateFilter("amenity", e.target.value)}
             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-slate-900 focus:bg-white"
@@ -180,7 +184,7 @@ export function SpacesPage() {
       )}
 
       {loading ? (
-        <div className="py-12 text-center text-sm text-slate-500">
+        <div className="min-h-screen py-12 text-center text-sm text-slate-600" role="status">
           Loading spaces...
         </div>
       ) : properties.length === 0 ? (
@@ -188,7 +192,7 @@ export function SpacesPage() {
           <p className="text-base font-semibold text-slate-900">
             No matching spaces found
           </p>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-slate-600">
             Try adjusting your budget, room type, or amenity filters.
           </p>
         </Card>
@@ -212,7 +216,7 @@ export function SpacesPage() {
                 <h2 className="mt-3 text-lg font-bold text-slate-950">
                   {prop.name}
                 </h2>
-                <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
+                <p className="mt-1 flex items-center gap-1 text-xs text-slate-600">
                   <MapPin className="h-3.5 w-3.5 shrink-0" />
                   {prop.address}, {prop.city}
                 </p>
@@ -235,10 +239,10 @@ export function SpacesPage() {
 
               <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4">
                 <div>
-                  <p className="text-[11px] text-slate-400">Starting from</p>
+                  <p className="text-[11px] text-slate-500">Starting from</p>
                   <p className="text-base font-bold text-slate-950">
                     ${prop.starting_rent}
-                    <span className="text-xs font-normal text-slate-500">/mo</span>
+                    <span className="text-xs font-normal text-slate-600">/mo</span>
                   </p>
                 </div>
                 <Link to={`/spaces/${prop.id}`}>

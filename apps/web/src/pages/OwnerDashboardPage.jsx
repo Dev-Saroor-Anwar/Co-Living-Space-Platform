@@ -7,7 +7,7 @@ import { formatDate, todayISO } from "../utils/date";
 
 const inputClass = "rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm";
 const smallInputClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs";
-const fieldLabelClass = "block text-[11px] font-medium text-slate-500";
+const fieldLabelClass = "block text-[11px] font-medium text-slate-600";
 
 const emptyPropForm = {
   name: "",
@@ -192,8 +192,8 @@ function BookingSummary({ b }) {
         {b.property_name} - {b.room_title} | Move-in: {formatDate(b.move_in_date)}
         {b.moved_out_on && <> | Moved out: {formatDate(b.moved_out_on)}</>}
       </p>
-      {b.message && <p className="mt-1 text-xs text-slate-500">{b.message}</p>}
-      {b.owner_notes && <p className="mt-1 text-xs text-slate-500">Your note: {b.owner_notes}</p>}
+      {b.message && <p className="mt-1 text-xs text-slate-600">{b.message}</p>}
+      {b.owner_notes && <p className="mt-1 text-xs text-slate-600">Your note: {b.owner_notes}</p>}
     </div>
   );
 }
@@ -382,10 +382,10 @@ export function OwnerDashboardPage() {
       <Card className="p-6 space-y-4">
         <div>
           <h2 className="text-lg font-bold text-slate-950">Booking requests</h2>
-          <p className="text-xs text-slate-500">Approve or reject tenants who want to move in.</p>
+          <p className="text-xs text-slate-600">Approve or reject tenants who want to move in.</p>
         </div>
         {pendingBookings.length === 0 ? (
-          <p className="text-xs text-slate-500">No requests waiting for a decision.</p>
+          <p className="text-xs text-slate-600">No requests waiting for a decision.</p>
         ) : (
           <div className="space-y-3">
             {pendingBookings.map((b) => (
@@ -415,12 +415,12 @@ export function OwnerDashboardPage() {
       <Card className="p-6 space-y-4">
         <div>
           <h2 className="text-lg font-bold text-slate-950">Current tenants</h2>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-600">
             When a tenant leaves, mark them as moved out to free their bed.
           </p>
         </div>
         {currentTenants.length === 0 ? (
-          <p className="text-xs text-slate-500">No one is living in your properties right now.</p>
+          <p className="text-xs text-slate-600">No one is living in your properties right now.</p>
         ) : (
           <div className="space-y-3">
             {currentTenants.map((b) => (
@@ -454,7 +454,7 @@ export function OwnerDashboardPage() {
                     </Button>
                   </form>
                 ) : b.move_in_date > todayISO() ? (
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-600">
                     Moves in on {formatDate(b.move_in_date)}
                   </p>
                 ) : (
@@ -475,10 +475,10 @@ export function OwnerDashboardPage() {
       <Card className="p-6 space-y-4">
         <div>
           <h2 className="text-lg font-bold text-slate-950">Past tenants and closed requests</h2>
-          <p className="text-xs text-slate-500">Completed stays, rejected and cancelled requests.</p>
+          <p className="text-xs text-slate-600">Completed stays, rejected and cancelled requests.</p>
         </div>
         {pastBookings.length === 0 ? (
-          <p className="text-xs text-slate-500">Nothing here yet.</p>
+          <p className="text-xs text-slate-600">Nothing here yet.</p>
         ) : (
           <div className="space-y-3">
             {(showAllPast ? pastBookings : pastBookings.slice(0, PAST_PREVIEW)).map((b) => (
@@ -532,7 +532,7 @@ export function OwnerDashboardPage() {
       <div className="space-y-4">
         <h2 className="text-xl font-bold text-slate-950">My Properties & Rooms</h2>
         {properties.length === 0 && (
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-600">
             You have no properties yet. Add one above to start listing rooms.
           </p>
         )}
@@ -558,7 +558,7 @@ export function OwnerDashboardPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="text-lg font-bold text-slate-950">{prop.name}</h3>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-600">
                       {prop.address}, {prop.city}
                     </p>
                   </div>
@@ -598,7 +598,7 @@ export function OwnerDashboardPage() {
                         />
                         Accepting booking requests
                         {roomEdit.occupied_count > 0 && (
-                          <span className="text-slate-400">
+                          <span className="text-slate-500">
                             ({roomEdit.occupied_count} current tenant(s), so capacity can't go below that)
                           </span>
                         )}
@@ -625,7 +625,7 @@ export function OwnerDashboardPage() {
                           Edit
                         </button>
                       </div>
-                      <p className="text-slate-500 capitalize">
+                      <p className="text-slate-600 capitalize">
                         {room.room_type} | ${room.rent_monthly}/mo | Deposit ${room.deposit_amount}
                       </p>
                       <p className="mt-1 text-slate-600">

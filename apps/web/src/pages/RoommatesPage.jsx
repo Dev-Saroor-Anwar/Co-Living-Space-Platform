@@ -49,7 +49,7 @@ export function RoommatesPage() {
           <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">
             Find Compatible Roommates
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-slate-600">
             Scores are calculated from preferred city, budget overlap, sleep
             schedule, cleanliness, and house habits.
           </p>
@@ -71,10 +71,12 @@ export function RoommatesPage() {
             type="text"
             value={city}
             onChange={(e) => setCity(e.target.value)}
+            aria-label="Preferred city"
             placeholder="Preferred city (e.g. Bengaluru)"
             className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-slate-900 focus:bg-white"
           />
           <select
+            aria-label="Room type"
             value={roomType}
             onChange={(e) => setRoomType(e.target.value)}
             className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-slate-900 focus:bg-white"
@@ -84,6 +86,7 @@ export function RoommatesPage() {
             <option value="private">Private room</option>
           </select>
           <select
+            aria-label="Gender"
             value={gender}
             onChange={(e) => setGender(e.target.value)}
             className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-slate-900 focus:bg-white"
@@ -99,7 +102,7 @@ export function RoommatesPage() {
       </Card>
 
       {loading ? (
-        <div className="py-12 text-center text-sm text-slate-500">
+        <div className="min-h-screen py-12 text-center text-sm text-slate-600" role="status">
           Calculating compatibility scores...
         </div>
       ) : (
@@ -122,7 +125,7 @@ export function RoommatesPage() {
                 <h2 className="mt-3 text-lg font-bold text-slate-950">
                   {person.name}
                 </h2>
-                <p className="text-xs text-slate-500 capitalize">
+                <p className="text-xs text-slate-600 capitalize">
                   {person.occupation || "resident"} | {person.preferred_city || "Flexible city"}
                 </p>
 
@@ -142,7 +145,7 @@ export function RoommatesPage() {
                 </div>
               </div>
 
-              <div className="mt-5 border-t border-slate-100 pt-3 text-xs text-slate-500 flex items-center justify-between">
+              <div className="mt-5 border-t border-slate-100 pt-3 text-xs text-slate-600 flex items-center justify-between">
                 <span>
                   Budget: ${person.budget_min || 150} to ${person.budget_max || 600}
                 </span>

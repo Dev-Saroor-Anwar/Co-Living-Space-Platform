@@ -85,7 +85,7 @@ export function VerifyEmailPage() {
         <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-950">
           Verify your email
         </h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-slate-600">
           {hasEmailFromLink ? (
             <>
               Enter the 6-digit code we sent to{" "}
@@ -159,19 +159,19 @@ export function VerifyEmailPage() {
           </Button>
         </form>
 
-        <div className="mt-5 flex items-center justify-between text-xs text-slate-500">
+        <div className="mt-5 flex items-center justify-between text-xs text-slate-600">
           <span>Didn't get a code?</span>
           <button
             type="button"
             onClick={handleResend}
             disabled={!email || resending || cooldown > 0}
-            className="font-semibold text-slate-950 hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline cursor-pointer"
+            className="font-semibold text-slate-950 hover:underline disabled:cursor-not-allowed disabled:text-slate-500 disabled:no-underline cursor-pointer"
           >
             {resending ? "Sending..." : cooldown > 0 ? `Resend in ${cooldown}s` : "Resend code"}
           </button>
         </div>
 
-        <p className="mt-6 text-center text-xs text-slate-500">
+        <p className="mt-6 text-center text-xs text-slate-600">
           Wrong email?{" "}
           <Link to="/register" className="font-semibold text-slate-950 hover:underline">
             Sign up again

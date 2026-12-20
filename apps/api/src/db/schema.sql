@@ -150,3 +150,12 @@ ALTER TABLE bookings ADD COLUMN IF NOT EXISTS moved_out_on DATE;
 ALTER TABLE bookings DROP CONSTRAINT IF EXISTS bookings_status_check;
 ALTER TABLE bookings ADD CONSTRAINT bookings_status_check
   CHECK (status IN ('pending', 'approved', 'rejected', 'cancelled', 'completed'));
+
+-- Indexes for the lookups every page makes (listings, room details,
+-- bookings per tenant/room, owner dashboards).
+CREATE INDEX IF NOT EXISTS idx_properties_status_city ON properties (approval_status, LOWER(city));
+CREATE INDEX IF NOT EXISTS idx_properties_owner ON properties (owner_id);
+CREATE INDEX IF NOT EXISTS idx_rooms_property ON rooms (property_id);
+CREATE INDEX IF NOT EXISTS idx_bookings_room_status ON bookings (room_id, status);
+CREATE INDEX IF NOT EXISTS idx_bookings_tenant ON bookings (tenant_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_complaints_reporter ON complaints (reporter_id);

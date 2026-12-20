@@ -45,7 +45,7 @@ export function Footer() {
                 coliving
               </span>
             </Link>
-            <p className="mt-3 max-w-xs text-sm leading-relaxed text-slate-500">
+            <p className="mt-3 max-w-xs text-sm leading-relaxed text-slate-600">
               From verified room discovery to compatible roommate matching and
               simple move-in management.
             </p>
@@ -65,15 +65,15 @@ export function Footer() {
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-8">
             {footerColumns.map((col) => (
               <div key={col.title}>
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-900">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-900">
                   {col.title}
-                </h3>
+                </h2>
                 <ul className="mt-2.5 space-y-0.5">
                   {col.links.map((item) => (
                     <li key={item.label}>
                       <Link
                         to={item.to}
-                        className="inline-block py-1.5 text-sm text-slate-500 transition-colors hover:text-slate-900"
+                        className="inline-block py-1.5 text-sm text-slate-600 transition-colors hover:text-slate-900"
                       >
                         {item.label}
                       </Link>
@@ -85,7 +85,7 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-slate-200/80 pt-6 text-xs text-slate-400 sm:flex-row sm:items-center">
+        <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-slate-200/80 pt-6 text-xs text-slate-600 sm:flex-row sm:items-center">
           <div className="flex gap-5">
             <span>Terms of Use</span>
             <span>Privacy Policy</span>

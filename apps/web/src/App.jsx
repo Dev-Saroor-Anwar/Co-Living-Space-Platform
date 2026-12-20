@@ -1,18 +1,21 @@
+import { lazy } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { Layout } from "./components/Layout";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
-import { RegisterPage } from "./pages/RegisterPage";
-import { VerifyEmailPage } from "./pages/VerifyEmailPage";
-import { SpacesPage } from "./pages/SpacesPage";
-import { PropertyDetailPage } from "./pages/PropertyDetailPage";
-import { RoommatesPage } from "./pages/RoommatesPage";
-import { BookingsPage } from "./pages/BookingsPage";
-import { ProfilePage } from "./pages/ProfilePage";
-import { OwnerDashboardPage } from "./pages/OwnerDashboardPage";
-import { AdminDashboardPage } from "./pages/AdminDashboardPage";
+
+// Pages load on first visit, so the first screen downloads only what it needs.
+const SpacesPage = lazy(() => import("./pages/SpacesPage").then((m) => ({ default: m.SpacesPage })));
+const PropertyDetailPage = lazy(() => import("./pages/PropertyDetailPage").then((m) => ({ default: m.PropertyDetailPage })));
+const RoommatesPage = lazy(() => import("./pages/RoommatesPage").then((m) => ({ default: m.RoommatesPage })));
+const RegisterPage = lazy(() => import("./pages/RegisterPage").then((m) => ({ default: m.RegisterPage })));
+const VerifyEmailPage = lazy(() => import("./pages/VerifyEmailPage").then((m) => ({ default: m.VerifyEmailPage })));
+const BookingsPage = lazy(() => import("./pages/BookingsPage").then((m) => ({ default: m.BookingsPage })));
+const ProfilePage = lazy(() => import("./pages/ProfilePage").then((m) => ({ default: m.ProfilePage })));
+const OwnerDashboardPage = lazy(() => import("./pages/OwnerDashboardPage").then((m) => ({ default: m.OwnerDashboardPage })));
+const AdminDashboardPage = lazy(() => import("./pages/AdminDashboardPage").then((m) => ({ default: m.AdminDashboardPage })));
 
 export default function App() {
   return (
@@ -26,7 +29,7 @@ export default function App() {
             <Route path="/roommates" element={<RoommatesPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
-          <Route path="/verify-email" element={<VerifyEmailPage />} />
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
             <Route
               path="/profile"
               element={
