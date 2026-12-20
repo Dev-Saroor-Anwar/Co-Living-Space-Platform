@@ -7,9 +7,9 @@ import { Card } from "../components/ui/Card";
 function KpiCard({ label, value, detail }) {
   return (
     <Card className="p-5">
-      <p className="text-xs text-slate-500">{label}</p>
+      <p className="text-xs text-slate-600">{label}</p>
       <p className="mt-1 text-2xl font-bold text-slate-950">{value}</p>
-      <p className="mt-1 text-[11px] text-slate-400">{detail}</p>
+      <p className="mt-1 text-[11px] text-slate-500">{detail}</p>
     </Card>
   );
 }
@@ -28,18 +28,18 @@ function DemandInsights({ demand }) {
     <Card className="p-5">
       <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
         <h2 className="text-base font-semibold text-slate-950">Occupancy and demand by city</h2>
-        <p className="text-[11px] text-slate-400">
+        <p className="text-[11px] text-slate-500">
           Demand compares booking requests in the last 30 days with open beds
         </p>
       </div>
 
       {cities.length === 0 ? (
-        <p className="mt-4 text-sm text-slate-500">No listings or booking requests yet.</p>
+        <p className="mt-4 text-sm text-slate-600">No listings or booking requests yet.</p>
       ) : (
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead>
-              <tr className="border-b border-slate-200 text-xs text-slate-500">
+              <tr className="border-b border-slate-200 text-xs text-slate-600">
                 <th className="py-2 pr-3 font-medium">City</th>
                 <th className="py-2 pr-3 text-right font-medium">Listings</th>
                 <th className="py-2 pr-3 text-right font-medium">Open beds</th>
@@ -56,12 +56,12 @@ function DemandInsights({ demand }) {
                   <td className="py-2.5 pr-3 font-medium text-slate-900">{c.city}</td>
                   <td className="py-2.5 pr-3 text-right tabular-nums">{c.listings}</td>
                   <td className="py-2.5 pr-3 text-right tabular-nums">
-                    {c.open_beds} <span className="text-slate-400">/ {c.total_beds}</span>
+                    {c.open_beds} <span className="text-slate-500">/ {c.total_beds}</span>
                   </td>
                   <td className="py-2.5 pr-3 text-right tabular-nums">{c.occupancy_rate}%</td>
                   <td className="py-2.5 pr-3 text-right tabular-nums">
                     {c.requests_30d}{" "}
-                    <span className="text-slate-400">({c.requests_total} total)</span>
+                    <span className="text-slate-500">({c.requests_total} total)</span>
                   </td>
                   <td className="py-2.5 pr-3 text-right tabular-nums">{c.pending}</td>
                   <td className="py-2.5 pr-3 text-right tabular-nums">{c.interested_tenants}</td>
@@ -83,7 +83,7 @@ function DemandInsights({ demand }) {
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
           {roomTypes.map((t) => (
             <div key={t.room_type} className="rounded-2xl bg-slate-50 px-4 py-3">
-              <p className="text-xs capitalize text-slate-500">{t.room_type} rooms</p>
+              <p className="text-xs capitalize text-slate-600">{t.room_type} rooms</p>
               <p className="mt-0.5 text-sm text-slate-700">
                 <span className="font-semibold text-slate-950">{t.occupancy_rate}%</span> occupied
                 {" · "}
@@ -284,7 +284,7 @@ export function AdminDashboardPage() {
                     {u.verification_status}
                   </Badge>
                 </div>
-                <p className="mt-0.5 text-xs text-slate-500">
+                <p className="mt-0.5 text-xs text-slate-600">
                   {u.email} {u.id_document_url ? `| Doc: ${u.id_document_url}` : ""}
                 </p>
               </div>
@@ -333,7 +333,7 @@ export function AdminDashboardPage() {
                     {p.approval_status}
                   </Badge>
                 </div>
-                <p className="mt-0.5 text-xs text-slate-500">
+                <p className="mt-0.5 text-xs text-slate-600">
                   {p.address}, {p.city} | Host: {p.owner_name} ({p.owner_email})
                 </p>
               </div>
@@ -394,7 +394,7 @@ export function AdminDashboardPage() {
                 className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs"
               >
                 <span className="font-medium text-slate-800">{a.name}</span>
-                <span className="text-slate-400">({a.category})</span>
+                <span className="text-slate-500">({a.category})</span>
                 <button
                   type="button"
                   onClick={() => deleteAmenity(a.id)}
@@ -411,7 +411,7 @@ export function AdminDashboardPage() {
       {tab === "complaints" && (
         <Card className="p-6 space-y-3">
           {complaints.length === 0 ? (
-            <p className="text-xs text-slate-500">No complaints reported.</p>
+            <p className="text-xs text-slate-600">No complaints reported.</p>
           ) : (
             complaints.map((c) => (
               <div
@@ -424,7 +424,7 @@ export function AdminDashboardPage() {
                     <Badge tone="neutral" className="capitalize">{c.status}</Badge>
                   </div>
                   <p className="mt-1 text-xs text-slate-600">{c.description}</p>
-                  <p className="mt-1 text-[11px] text-slate-400">
+                  <p className="mt-1 text-[11px] text-slate-500">
                     Reported by {c.reporter_name} ({c.reporter_email})
                   </p>
                 </div>

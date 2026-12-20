@@ -103,13 +103,13 @@ export function HomePage() {
                 <h3 className="text-base font-semibold text-slate-950">
                   {card.title}
                 </h3>
-                <p className="mt-2 text-xs leading-relaxed text-slate-500">
+                <p className="mt-2 text-xs leading-relaxed text-slate-600">
                   {card.description}
                 </p>
               </div>
               <div className="mt-5 flex items-center justify-between text-xs font-semibold text-slate-900">
                 <span>Find more</span>
-                <ChevronRight className="h-4 w-4 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-900" />
+                <ChevronRight className="h-4 w-4 text-slate-500 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-900" />
               </div>
             </Link>
           ))}
@@ -125,7 +125,7 @@ export function HomePage() {
             effortless living
           </span>
         </h2>
-        <p className="mx-auto max-w-xl text-sm text-slate-500">
+        <p className="mx-auto max-w-xl text-sm text-slate-600">
           Built for students, young professionals, property owners, and admins
           to coordinate shared living from one place.
         </p>
@@ -141,7 +141,7 @@ export function HomePage() {
               <h3 className="text-lg font-semibold text-slate-950">
                 Unified dashboard
               </h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
                 Track booking requests, room availability, occupancy, and
                 tenant profiles in one clean interface.
               </p>
@@ -154,7 +154,7 @@ export function HomePage() {
               <div className="h-2 w-full rounded-full bg-slate-200 overflow-hidden">
                 <div className="h-full w-[88%] rounded-full bg-gradient-to-r from-indigo-500 to-purple-500" />
               </div>
-              <div className="grid grid-cols-2 gap-2 pt-1 text-[11px] text-slate-500">
+              <div className="grid grid-cols-2 gap-2 pt-1 text-[11px] text-slate-600">
                 <div className="rounded-xl bg-white p-2.5 border border-slate-100">
                   <p>Pending Requests</p>
                   <p className="mt-0.5 text-sm font-bold text-slate-900">12</p>
@@ -168,13 +168,13 @@ export function HomePage() {
           </Card>
 
           {/* Dark Card: Compatible Roommates */}
-          <Card className="border-slate-900 bg-slate-950 p-6 text-white flex flex-col justify-between">
+          <Card className="border-slate-900! bg-slate-950! p-6 text-white flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-semibold">Compatible</h3>
                 <Users className="h-4 w-4 text-indigo-400" />
               </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
                 Smart scoring pairs roommates by sleep schedule, cleanliness,
                 smoking policy, and budget fit.
               </p>
@@ -187,7 +187,7 @@ export function HomePage() {
                 >
                   <div>
                     <p className="text-xs font-medium text-white">{person.name}</p>
-                    <p className="text-[11px] text-slate-400">{person.tag}</p>
+                    <p className="text-[11px] text-slate-300">{person.tag}</p>
                   </div>
                   <span className="rounded-full bg-indigo-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-300">
                     {person.match}
@@ -247,7 +247,7 @@ export function HomePage() {
             <h3 className="text-2xl font-bold tracking-tight text-slate-950">
               Verified homes. Smarter living.
             </h3>
-            <p className="text-xs leading-relaxed text-slate-500">
+            <p className="text-xs leading-relaxed text-slate-600">
               Clear pricing, transparent deposits, and community rules upfront
               so you can move in with confidence.
             </p>
@@ -263,7 +263,7 @@ export function HomePage() {
                   <p className="text-sm font-semibold text-slate-900">
                     {listing.name}
                   </p>
-                  <p className="text-xs text-slate-500">{listing.area}</p>
+                  <p className="text-xs text-slate-600">{listing.area}</p>
                 </div>
                 <span className="rounded-full bg-slate-950 px-3 py-1 text-xs font-semibold text-white">
                   {listing.price}

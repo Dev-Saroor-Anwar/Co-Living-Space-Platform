@@ -10,7 +10,7 @@ export function ProtectedRoute({ children, roles }) {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-6xl px-4 py-16 text-center text-sm text-slate-500">
+      <div className="mx-auto max-w-6xl px-4 py-16 text-center text-sm text-slate-600">
         Checking session...
       </div>
     );

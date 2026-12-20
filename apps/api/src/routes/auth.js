@@ -11,6 +11,13 @@ import {
   hashOtp,
   otpMatches
 } from "../utils/otp.js";
+import {
+  loginIpLimiter,
+  loginLimiter,
+  registerLimiter,
+  resendLimiter,
+  verifyEmailLimiter
+} from "../middleware/rateLimits.js";
 import { sendVerificationCode } from "../services/mailer.js";
 
 const router = Router();
@@ -49,7 +56,7 @@ async function issueVerificationCode(user) {
   }
 }
 
-router.post("/register", async (req, res, next) => {
+router.post("/register", registerLimiter, async (req, res, next) => {
   try {
     const { name, email, password, role = "tenant", phone, gender, occupation } = req.body;
 
@@ -146,7 +153,7 @@ router.post("/register", async (req, res, next) => {
   }
 });
 
-router.post("/verify-email", async (req, res, next) => {
+router.post("/verify-email", verifyEmailLimiter, async (req, res, next) => {
   try {
     const { email, code } = req.body;
     if (!email || !code) {
@@ -209,7 +216,7 @@ router.post("/verify-email", async (req, res, next) => {
   }
 });
 
-router.post("/resend-verification", async (req, res, next) => {
+router.post("/resend-verification", resendLimiter, async (req, res, next) => {
   try {
     const { email } = req.body;
     if (!email) {
@@ -252,7 +259,7 @@ router.post("/resend-verification", async (req, res, next) => {
   }
 });
 
-router.post("/login", async (req, res, next) => {
+router.post("/login", loginIpLimiter, loginLimiter, async (req, res, next) => {
   try {
     const { email, password } = req.body;
     if (!email || !password) {

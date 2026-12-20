@@ -59,7 +59,7 @@ export function PropertyDetailPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-6xl px-4 py-12 text-center text-sm text-slate-500">
+      <div className="mx-auto min-h-screen max-w-6xl px-4 py-12 text-center text-sm text-slate-600" role="status">
         Loading property details...
       </div>
     );
@@ -114,7 +114,7 @@ export function PropertyDetailPage() {
             <h1 className="mt-3 text-3xl font-bold tracking-tight text-slate-950">
               {property.name}
             </h1>
-            <p className="mt-1.5 flex items-center gap-1.5 text-sm text-slate-500">
+            <p className="mt-1.5 flex items-center gap-1.5 text-sm text-slate-600">
               <MapPin className="h-4 w-4" />
               {property.address}, {property.city}
             </p>
@@ -172,7 +172,7 @@ export function PropertyDetailPage() {
                         <p className="text-sm font-semibold text-slate-950">
                           {room.title}
                         </p>
-                        <p className="mt-0.5 text-xs text-slate-500 capitalize">
+                        <p className="mt-0.5 text-xs text-slate-600 capitalize">
                           {room.room_type} room | {openBeds} of {room.capacity} beds open
                         </p>
                       </div>
@@ -180,7 +180,7 @@ export function PropertyDetailPage() {
                         <p className="text-base font-bold text-slate-950">
                           ${room.rent_monthly}/mo
                         </p>
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-[11px] text-slate-600">
                           Deposit: ${room.deposit_amount}
                         </p>
                       </div>
@@ -207,7 +207,7 @@ export function PropertyDetailPage() {
               </p>
             )}
             {residents.length > 0 && !user && (
-              <p className="mt-2 text-xs text-slate-500">
+              <p className="mt-2 text-xs text-slate-600">
                 <Link to="/login" className="font-semibold text-slate-900 underline">
                   Sign in
                 </Link>{" "}
@@ -215,7 +215,7 @@ export function PropertyDetailPage() {
               </p>
             )}
             {residents.length === 0 ? (
-              <p className="mt-2 text-xs text-slate-500">
+              <p className="mt-2 text-xs text-slate-600">
                 No confirmed residents yet. Be the first to join this space.
               </p>
             ) : (
@@ -228,13 +228,13 @@ export function PropertyDetailPage() {
                     <div className="flex items-center justify-between">
                       <p className="text-sm font-semibold text-slate-900">
                         {res.name}
-                        {res.is_you && <span className="ml-1 text-xs font-normal text-slate-500">(you)</span>}
+                        {res.is_you && <span className="ml-1 text-xs font-normal text-slate-600">(you)</span>}
                       </p>
                       <Badge tone="neutral" className="capitalize">
                         {res.occupation || "resident"}
                       </Badge>
                     </div>
-                    <p className="mt-1 text-xs text-slate-500 capitalize">
+                    <p className="mt-1 text-xs text-slate-600 capitalize">
                       Schedule: {(res.sleep_schedule || "flexible").replace("_", " ")} | Cleanliness: {res.cleanliness_level || 3}/5
                     </p>
                     {res.compatibility_score !== null && res.compatibility_score !== undefined && (
@@ -251,7 +251,7 @@ export function PropertyDetailPage() {
                           {res.compatibility_score}% match with you
                         </span>
                         {res.compatibility_highlights.length > 0 && (
-                          <p className="mt-1 text-[11px] text-slate-500">
+                          <p className="mt-1 text-[11px] text-slate-600">
                             {res.compatibility_highlights.join(" · ")}
                           </p>
                         )}
@@ -269,7 +269,7 @@ export function PropertyDetailPage() {
             <h2 className="text-lg font-bold text-slate-950">
               Request to Book
             </h2>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-slate-600">
               Host: {property.owner_name}
             </p>
 
@@ -298,18 +298,19 @@ export function PropertyDetailPage() {
                 </Link>
               </div>
             ) : user.role !== "tenant" ? (
-              <p className="mt-5 text-xs text-slate-500">
+              <p className="mt-5 text-xs text-slate-600">
                 Only tenant accounts can submit booking requests.
               </p>
             ) : (
               <form onSubmit={handleBook} className="mt-5 space-y-4">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">
+                  <label htmlFor="booking-move-in-date" className="block text-xs font-medium text-slate-700">
                     Preferred move-in date
                   </label>
                   <div className="relative mt-1.5">
-                    <Calendar className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                    <Calendar aria-hidden="true" className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
                     <input
+                      id="booking-move-in-date"
                       type="date"
                       required
                       value={moveInDate}
@@ -320,10 +321,11 @@ export function PropertyDetailPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">
+                  <label htmlFor="propertydetail-short-intro-for-the-host" className="block text-xs font-medium text-slate-700">
                     Short intro for the host
                   </label>
                   <textarea
+                id="propertydetail-short-intro-for-the-host"
                     rows={3}
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}

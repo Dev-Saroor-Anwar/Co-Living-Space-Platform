@@ -76,7 +76,7 @@ export function BookingsPage() {
       )}
 
       {loading ? (
-        <div className="py-12 text-center text-sm text-slate-500">
+        <div className="py-12 text-center text-sm text-slate-600">
           Loading your bookings...
         </div>
       ) : bookings.length === 0 ? (
@@ -95,7 +95,7 @@ export function BookingsPage() {
                   <Badge tone={statusTone[b.status] || "neutral"}>
                     {statusLabel[b.status] || b.status}
                   </Badge>
-                  <span className="text-xs text-slate-400">
+                  <span className="text-xs text-slate-500">
                     Move-in: {formatDate(b.move_in_date)}
                     {b.moved_out_on && <> · Moved out: {formatDate(b.moved_out_on)}</>}
                   </span>
@@ -103,7 +103,7 @@ export function BookingsPage() {
                 <h2 className="mt-2 text-base font-bold text-slate-950">
                   {b.property_name} - {b.room_title}
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-600">
                   {b.property_address}, {b.property_city} | ${b.rent_monthly}/mo
                 </p>
                 {b.owner_notes && (
