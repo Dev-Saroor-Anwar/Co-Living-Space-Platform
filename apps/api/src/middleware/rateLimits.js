@@ -5,7 +5,11 @@ import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 // RATE_LIMIT=off (handy for local end-to-end scripts).
 const disabled = () => process.env.NODE_ENV === "test" || process.env.RATE_LIMIT === "off";
 
-function limiter({ windowMinutes, limit, message, keyByEmail = false, skipSuccessfulRequests = false }) {
+const byIp = (req) => ipKeyGenerator(req.ip || "");
+const byEmail = (req) => String(req.body?.email || "").trim().toLowerCase();
+const byIpAndEmail = (req) => `${byIp(req)}:${byEmail(req)}`;
+
+function limiter({ windowMinutes, limit, message, key = byIp, skipSuccessfulRequests = false }) {
   return rateLimit({
     windowMs: windowMinutes * 60 * 1000,
     limit,
@@ -13,12 +17,7 @@ function limiter({ windowMinutes, limit, message, keyByEmail = false, skipSucces
     legacyHeaders: false,
     skipSuccessfulRequests,
     skip: disabled,
-    keyGenerator: (req) => {
-      const ip = ipKeyGenerator(req.ip || "");
-      if (!keyByEmail) return ip;
-      const email = String(req.body?.email || "").trim().toLowerCase();
-      return `${ip}:${email}`;
-    },
+    keyGenerator: key,
     handler: (req, res) => {
       const resetTime = req.rateLimit?.resetTime;
       const retryAfter = resetTime
@@ -39,10 +38,14 @@ function limiter({ windowMinutes, limit, message, keyByEmail = false, skipSucces
 export const loginLimiter = limiter({
   windowMinutes: 15,
   limit: 10,
-  keyByEmail: true,
+  key: byIpAndEmail,
   skipSuccessfulRequests: true,
   message: "Too many failed sign-in attempts."
 });
+
+// After a password reset the owner has proved who they are, so earlier wrong
+// passwords shouldn't keep them locked out.
+export const clearLoginLimit = (req) => loginLimiter.resetKey(byIpAndEmail(req));
 
 // All sign-in attempts from one address, across emails: 50 per 15 minutes.
 export const loginIpLimiter = limiter({
@@ -67,6 +70,38 @@ export const resendLimiter = limiter({
   windowMinutes: 15,
   limit: 5,
   message: "Too many code requests."
+});
+
+// Password reset. Limits apply the same way whether or not the email is
+// registered, so hitting one reveals nothing.
+export const forgotPasswordLimiter = limiter({
+  windowMinutes: 15,
+  limit: 5,
+  message: "Too many code requests."
+});
+
+// Each new code allows a few more guesses, so also cap codes per email no
+// matter how many addresses the requests come from.
+export const forgotPasswordEmailLimiter = limiter({
+  windowMinutes: 60,
+  limit: 5,
+  key: byEmail,
+  message: "Too many code requests for this email."
+});
+
+export const resetPasswordLimiter = limiter({
+  windowMinutes: 15,
+  limit: 15,
+  message: "Too many reset attempts."
+});
+
+// Wrong current passwords per signed-in user. Runs after authenticate.
+export const changePasswordLimiter = limiter({
+  windowMinutes: 15,
+  limit: 10,
+  key: (req) => `user:${req.user.id}`,
+  skipSuccessfulRequests: true,
+  message: "Too many attempts."
 });
 
 // Broad safety net for every API route.
