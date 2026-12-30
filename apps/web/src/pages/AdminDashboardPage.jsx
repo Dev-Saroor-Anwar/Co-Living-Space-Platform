@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { apiRequest } from "../api";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
@@ -110,7 +110,11 @@ export function AdminDashboardPage() {
   const [newAmenity, setNewAmenity] = useState({ name: "", category: "essentials" });
   const [error, setError] = useState("");
 
-  async function loadAdminData() {
+  const latestLoad = useRef(0);
+
+  const loadAdminData = useCallback(async () => {
+    // Loads can overlap (focus, tab switch, after an action); only the newest one counts.
+    const loadId = ++latestLoad.current;
     try {
       const [kpiRes, demandRes, userRes, propRes, amenRes, compRes] = await Promise.all([
         apiRequest("/admin/kpis"),
@@ -120,20 +124,31 @@ export function AdminDashboardPage() {
         apiRequest("/admin/amenities"),
         apiRequest("/admin/complaints")
       ]);
+      if (loadId !== latestLoad.current) return;
       setKpis(kpiRes.kpis);
       setDemand(demandRes);
       setUsers(userRes.users || []);
       setProperties(propRes.properties || []);
       setAmenities(amenRes.amenities || []);
       setComplaints(compRes.complaints || []);
+      setError("");
     } catch (err) {
+      if (loadId !== latestLoad.current) return;
       setError(err.message || "Failed to load admin console");
     }
-  }
+  }, []);
 
+  // Refresh on opening the page and when the browser window regains focus.
   useEffect(() => {
     loadAdminData();
-  }, []);
+    window.addEventListener("focus", loadAdminData);
+    return () => window.removeEventListener("focus", loadAdminData);
+  }, [loadAdminData]);
+
+  function openTab(id) {
+    setTab(id);
+    loadAdminData();
+  }
 
   async function verifyUser(id, verification_status) {
     await apiRequest(`/admin/users/${id}/verify`, {
@@ -254,7 +269,7 @@ export function AdminDashboardPage() {
           <button
             key={item.id}
             type="button"
-            onClick={() => setTab(item.id)}
+            onClick={() => openTab(item.id)}
             className={`min-h-9 rounded-full px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
               tab === item.id
                 ? "bg-slate-950 text-white"

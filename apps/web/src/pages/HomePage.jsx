@@ -32,9 +32,9 @@ const roommateNodes = [
 ];
 
 const sampleListings = [
-  { name: "Maple Residency", area: "Koramangala", price: "$320/mo" },
-  { name: "Studio 42 Loft", area: "Indiranagar", price: "$410/mo" },
-  { name: "Oakwood Shared Suite", area: "HSR Layout", price: "$280/mo" }
+  { name: "Maple Residency", area: "Koramangala", price: "₹320/mo" },
+  { name: "Studio 42 Loft", area: "Indiranagar", price: "₹410/mo" },
+  { name: "Oakwood Shared Suite", area: "HSR Layout", price: "₹280/mo" }
 ];
 
 export function HomePage() {

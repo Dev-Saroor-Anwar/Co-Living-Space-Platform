@@ -6,27 +6,22 @@ const footerColumns = [
     title: "Platform",
     links: [
       { label: "Browse Shared Rooms", to: "/spaces" },
-      { label: "Roommate Matching", to: "/roommates" },
-      { label: "Verified Listings", to: "/spaces" },
-      { label: "Housing Guidelines", to: "/spaces" }
+      { label: "Roommate Matching", to: "/roommates" }
     ]
   },
   {
     title: "Residents & Owners",
     links: [
-      { label: "Tenant Profiles", to: "/register" },
-      { label: "Owner Dashboard", to: "/owner" },
-      { label: "Booking Requests", to: "/spaces" },
-      { label: "Safety Verification", to: "/admin" }
+      { label: "My Bookings", to: "/bookings" },
+      { label: "Owner Portal", to: "/owner" }
     ]
   },
   {
-    title: "Company",
+    title: "Your Account",
     links: [
-      { label: "About CoLiving", to: "/" },
-      { label: "Student Resources", to: "/spaces" },
-      { label: "Support & Disputes", to: "/admin" },
-      { label: "Contact Us", to: "/login" }
+      { label: "Create an Account", to: "/register" },
+      { label: "Profile & ID Verification", to: "/profile" },
+      { label: "Report an Issue", to: "/profile" }
     ]
   }
 ];

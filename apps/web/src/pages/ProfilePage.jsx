@@ -291,7 +291,7 @@ export function ProfilePage() {
               />
             </div>
             <div>
-              <label htmlFor="profile-min-budget" className="block text-xs font-medium text-slate-700">Min Budget ($)</label>
+              <label htmlFor="profile-min-budget" className="block text-xs font-medium text-slate-700">Min Budget (₹)</label>
               <input
                 id="profile-min-budget"
                 type="number"
@@ -301,7 +301,7 @@ export function ProfilePage() {
               />
             </div>
             <div>
-              <label htmlFor="profile-max-budget" className="block text-xs font-medium text-slate-700">Max Budget ($)</label>
+              <label htmlFor="profile-max-budget" className="block text-xs font-medium text-slate-700">Max Budget (₹)</label>
               <input
                 id="profile-max-budget"
                 type="number"

@@ -2,6 +2,7 @@ import { Router } from "express";
 import pool from "../db/pool.js";
 import { authenticate, authorize } from "../middleware/auth.js";
 import { demandLevel } from "../utils/demand.js";
+import { notifyVerification } from "../services/notifications.js";
 
 const router = Router();
 
@@ -206,16 +207,26 @@ router.patch("/users/:id/verify", async (req, res, next) => {
       return res.status(400).json({ message: "Invalid verification status" });
     }
     const result = await pool.query(
-      `UPDATE users
+      // The old status comes back too, so clicking twice doesn't notify twice.
+      `WITH previous AS (
+         SELECT id, verification_status FROM users WHERE id = $2 FOR UPDATE
+       )
+       UPDATE users u
        SET verification_status = $1
-       WHERE id = $2
-       RETURNING id, name, email, role, verification_status`,
+       FROM previous
+       WHERE u.id = previous.id
+       RETURNING u.id, u.name, u.email, u.role, u.verification_status,
+                 previous.verification_status AS previous_status`,
       [verification_status, req.params.id]
     );
     if (result.rows.length === 0) {
       return res.status(404).json({ message: "User not found" });
     }
-    return res.json({ user: result.rows[0] });
+    const { previous_status, ...user } = result.rows[0];
+    if (previous_status !== user.verification_status) {
+      await notifyVerification(user.id, user.verification_status);
+    }
+    return res.json({ user });
   } catch (err) {
     return next(err);
   }
