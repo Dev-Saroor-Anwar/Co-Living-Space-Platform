@@ -129,11 +129,11 @@ function RoomFields({ form, setForm, minCapacity = 1 }) {
         </select>
       </label>
       <label>
-        <span className={fieldLabelClass}>Rent ($/month)</span>
+        <span className={fieldLabelClass}>Rent (₹/month)</span>
         <input type="number" required min={1} value={form.rent_monthly ?? ""} onChange={set("rent_monthly")} className={smallInputClass} />
       </label>
       <label>
-        <span className={fieldLabelClass}>Deposit ($)</span>
+        <span className={fieldLabelClass}>Deposit (₹)</span>
         <input type="number" min={0} value={form.deposit_amount ?? ""} onChange={set("deposit_amount")} className={smallInputClass} />
       </label>
       <label>
@@ -626,7 +626,7 @@ export function OwnerDashboardPage() {
                         </button>
                       </div>
                       <p className="text-slate-600 capitalize">
-                        {room.room_type} | ${room.rent_monthly}/mo | Deposit ${room.deposit_amount}
+                        {room.room_type} | ₹{room.rent_monthly}/mo | Deposit ₹{room.deposit_amount}
                       </p>
                       <p className="mt-1 text-slate-600">
                         Occupied: {room.occupied_count}/{room.capacity} | Available from{" "}

@@ -104,7 +104,7 @@ export function BookingsPage() {
                   {b.property_name} - {b.room_title}
                 </h2>
                 <p className="text-xs text-slate-600">
-                  {b.property_address}, {b.property_city} | ${b.rent_monthly}/mo
+                  {b.property_address}, {b.property_city} | ₹{b.rent_monthly}/mo
                 </p>
                 {b.owner_notes && (
                   <p className="mt-2 text-xs text-slate-600">

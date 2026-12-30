@@ -115,7 +115,7 @@ export function SpacesPage() {
             aria-label="Minimum monthly budget"
             value={filters.minBudget}
             onChange={(e) => updateFilter("minBudget", e.target.value)}
-            placeholder="Min budget ($)"
+            placeholder="Min budget (₹)"
             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-slate-900 focus:bg-white"
           />
 
@@ -125,7 +125,7 @@ export function SpacesPage() {
             aria-label="Maximum monthly budget"
             value={filters.maxBudget}
             onChange={(e) => updateFilter("maxBudget", e.target.value)}
-            placeholder="Max budget ($)"
+            placeholder="Max budget (₹)"
             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-slate-900 focus:bg-white"
           />
 
@@ -241,7 +241,7 @@ export function SpacesPage() {
                 <div>
                   <p className="text-[11px] text-slate-500">Starting from</p>
                   <p className="text-base font-bold text-slate-950">
-                    ${prop.starting_rent}
+                    ₹{prop.starting_rent}
                     <span className="text-xs font-normal text-slate-600">/mo</span>
                   </p>
                 </div>
