@@ -140,3 +140,28 @@ export async function notifyBookingEvent(event, bookingId, options) {
     console.error(`Failed to create ${event} notifications for booking ${bookingId}: ${err.message}`);
   }
 }
+
+const verificationMessages = {
+  verified: {
+    type: "id_verified",
+    title: "Your ID is verified",
+    body: "An admin checked your ID and approved it. Your profile now shows as verified."
+  },
+  rejected: {
+    type: "id_rejected",
+    title: "Your ID wasn't approved",
+    body: "An admin couldn't approve the ID you submitted. Check the link or reference, then submit it again under Profile Verification on your profile."
+  }
+};
+
+// Tells a user that an admin verified or rejected their ID. Other statuses send
+// nothing. Errors are logged, not thrown, because the decision is already saved.
+export async function notifyVerification(userId, status) {
+  const message = verificationMessages[status];
+  if (!message) return;
+  try {
+    await notify({ userId, link: "/profile", ...message });
+  } catch (err) {
+    console.error(`Failed to create ${status} ID notification for user ${userId}: ${err.message}`);
+  }
+}

@@ -178,10 +178,10 @@ export function PropertyDetailPage() {
                       </div>
                       <div className="text-right">
                         <p className="text-base font-bold text-slate-950">
-                          ${room.rent_monthly}/mo
+                          ₹{room.rent_monthly}/mo
                         </p>
                         <p className="text-[11px] text-slate-600">
-                          Deposit: ${room.deposit_amount}
+                          Deposit: ₹{room.deposit_amount}
                         </p>
                       </div>
                     </div>
