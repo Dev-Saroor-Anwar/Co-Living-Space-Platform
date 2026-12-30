@@ -12,13 +12,18 @@ import {
   otpMatches
 } from "../utils/otp.js";
 import {
+  changePasswordLimiter,
+  clearLoginLimit,
+  forgotPasswordEmailLimiter,
+  forgotPasswordLimiter,
   loginIpLimiter,
   loginLimiter,
   registerLimiter,
   resendLimiter,
+  resetPasswordLimiter,
   verifyEmailLimiter
 } from "../middleware/rateLimits.js";
-import { sendVerificationCode } from "../services/mailer.js";
+import { isReservedAddress, sendPasswordResetCode, sendVerificationCode } from "../services/mailer.js";
 
 const router = Router();
 
@@ -302,6 +307,144 @@ router.post("/login", loginIpLimiter, loginLimiter, async (req, res, next) => {
     const token = signToken(user);
     touchActivity(user.id);
     return res.json({ token, user });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+const MIN_PASSWORD_LENGTH = 6;
+const isFilledString = (value) => typeof value === "string" && value.trim() !== "";
+
+// Emails a reset code if the address belongs to an active, verified account
+// and no code went out in the last minute. Otherwise does nothing.
+async function issuePasswordResetCode(email) {
+  const found = await pool.query(
+    `SELECT id, name, email FROM users
+     WHERE email = $1 AND is_active AND email_verified_at IS NOT NULL`,
+    [email]
+  );
+  const user = found.rows[0];
+  if (!user) return;
+  // Without an API key nothing is really sent, so demo accounts still work locally.
+  if (process.env.BREVO_API_KEY && isReservedAddress(user.email)) return;
+
+  const code = generateOtp();
+  const issued = await pool.query(
+    `INSERT INTO password_reset_codes AS c (user_id, code_hash, expires_at, attempts, last_sent_at)
+     VALUES ($1, $2, NOW() + make_interval(mins => $3), 0, NOW())
+     ON CONFLICT (user_id) DO UPDATE
+       SET code_hash = EXCLUDED.code_hash,
+           expires_at = EXCLUDED.expires_at,
+           attempts = 0,
+           last_sent_at = NOW()
+       WHERE c.last_sent_at <= NOW() - make_interval(secs => $4)
+     RETURNING user_id`,
+    [user.id, hashOtp(user.id, code), OTP_TTL_MINUTES, OTP_RESEND_COOLDOWN_SECONDS]
+  );
+  if (issued.rows.length === 0) return;
+
+  try {
+    await sendPasswordResetCode({ to: user.email, name: user.name, code });
+  } catch (err) {
+    console.error(`Failed to send password reset code to user ${user.id}:`, err.message);
+    // Nothing was delivered, so don't make the user wait out the cooldown.
+    await pool.query("DELETE FROM password_reset_codes WHERE user_id = $1", [user.id]);
+  }
+}
+
+router.post("/forgot-password", forgotPasswordLimiter, forgotPasswordEmailLimiter, (req, res) => {
+  const { email } = req.body;
+  if (!isFilledString(email)) {
+    return res.status(400).json({ message: "Email is required" });
+  }
+
+  // Answer before looking the account up, so neither the reply nor how long
+  // it takes shows whether the email is registered.
+  res.json({ message: "If an account uses that email, a 6-digit code is on its way." });
+  issuePasswordResetCode(email.trim().toLowerCase()).catch((err) => {
+    console.error("Password reset request failed:", err.message);
+  });
+});
+
+router.post("/reset-password", resetPasswordLimiter, async (req, res, next) => {
+  try {
+    const { email, code, password } = req.body;
+    if (!isFilledString(email) || !code || !isFilledString(password)) {
+      return res.status(400).json({ message: "Email, code, and new password are required" });
+    }
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      return res.status(400).json({ message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` });
+    }
+
+    // Count the attempt before checking the code, in one statement, so
+    // parallel guesses can't get past the limit.
+    const attempt = await pool.query(
+      `UPDATE password_reset_codes c
+       SET attempts = c.attempts + 1
+       FROM users u
+       WHERE u.id = c.user_id AND u.email = $1 AND u.is_active
+         AND c.expires_at > NOW() AND c.attempts < $2
+       RETURNING c.user_id, c.code_hash`,
+      [email.trim().toLowerCase(), OTP_MAX_ATTEMPTS]
+    );
+    const row = attempt.rows[0];
+
+    // One answer for a wrong, expired or used-up code and for an unknown
+    // email, so this can't be used to find out which emails are registered.
+    const invalidCode = () =>
+      res.status(400).json({
+        code: "INVALID_CODE",
+        message: "That code is wrong or has expired. Check it, or request a new one."
+      });
+    if (!row || !otpMatches(row.user_id, code, row.code_hash)) return invalidCode();
+
+    // Using up the code and saving the password happen together, so a code
+    // works only once.
+    const passwordHash = await bcrypt.hash(password, 10);
+    const updated = await pool.query(
+      `WITH used AS (
+         DELETE FROM password_reset_codes WHERE user_id = $1 AND code_hash = $2 RETURNING user_id
+       )
+       UPDATE users SET password_hash = $3 FROM used WHERE users.id = used.user_id
+       RETURNING users.id`,
+      [row.user_id, row.code_hash, passwordHash]
+    );
+    if (updated.rows.length === 0) return invalidCode();
+
+    clearLoginLimit(req);
+    return res.json({ message: "Your password has been changed. Sign in with the new one." });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post("/change-password", authenticate, changePasswordLimiter, async (req, res, next) => {
+  try {
+    const { current_password: current, new_password: password } = req.body;
+    if (typeof current !== "string" || !current || !isFilledString(password)) {
+      return res.status(400).json({ message: "Current password and new password are required" });
+    }
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      return res.status(400).json({ message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` });
+    }
+
+    const result = await pool.query(
+      "SELECT password_hash FROM users WHERE id = $1 AND is_active",
+      [req.user.id]
+    );
+    const user = result.rows[0];
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+    if (!(await bcrypt.compare(current, user.password_hash))) {
+      return res.status(400).json({ code: "WRONG_PASSWORD", message: "Your current password is incorrect." });
+    }
+
+    await pool.query("UPDATE users SET password_hash = $1 WHERE id = $2", [
+      await bcrypt.hash(password, 10),
+      req.user.id
+    ]);
+    return res.json({ message: "Password changed." });
   } catch (err) {
     return next(err);
   }
