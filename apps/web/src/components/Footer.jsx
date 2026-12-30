@@ -6,7 +6,8 @@ const footerColumns = [
     title: "Platform",
     links: [
       { label: "Browse Shared Rooms", to: "/spaces" },
-      { label: "Roommate Matching", to: "/roommates" }
+      { label: "Roommate Matching", to: "/roommates" },
+      { label: "Housing Guidelines", to: "/resources" }
     ]
   },
   {

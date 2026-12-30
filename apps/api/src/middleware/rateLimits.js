@@ -104,6 +104,14 @@ export const changePasswordLimiter = limiter({
   message: "Too many attempts."
 });
 
+// ID uploads are the largest requests the API takes.
+export const uploadLimiter = limiter({
+  windowMinutes: 15,
+  limit: 10,
+  key: (req) => `user:${req.user.id}`,
+  message: "Too many uploads."
+});
+
 // Broad safety net for every API route.
 export const apiLimiter = limiter({
   windowMinutes: 15,

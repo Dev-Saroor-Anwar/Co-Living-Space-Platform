@@ -11,13 +11,13 @@ export function ProfilePage() {
   const [profile, setProfile] = useState({
     name: "",
     phone: "",
-    gender: "female",
+    gender: "",
     occupation: "student",
     bio: ""
   });
   const [prefs, setPrefs] = useState({
-    budget_min: 150,
-    budget_max: 600,
+    budget_min: 5000,
+    budget_max: 20000,
     preferred_city: "",
     preferred_room_type: "any",
     gender_preference: "any",
@@ -28,7 +28,8 @@ export function ProfilePage() {
     work_from_home: false,
     guests_policy: "occasional"
   });
-  const [docUrl, setDocUrl] = useState("");
+  const [idFile, setIdFile] = useState(null);
+  const [idUploadedAt, setIdUploadedAt] = useState(null);
   const [complaints, setComplaints] = useState([]);
   const [complaintForm, setComplaintForm] = useState({ subject: "", description: "" });
   const [passwords, setPasswords] = useState({ current: "", next: "" });
@@ -44,11 +45,11 @@ export function ProfilePage() {
           setProfile({
             name: data.user.name || "",
             phone: data.user.phone || "",
-            gender: data.user.gender || "female",
+            gender: data.user.gender || "",
             occupation: data.user.occupation || "student",
             bio: data.user.bio || ""
           });
-          setDocUrl(data.user.id_document_url || "");
+          setIdUploadedAt(data.user.id_uploaded_at || null);
         }
         if (data.preferences) {
           setPrefs(data.preferences);
@@ -68,7 +69,7 @@ export function ProfilePage() {
     try {
       await apiRequest("/profiles/me", {
         method: "PUT",
-        body: JSON.stringify(profile)
+        body: JSON.stringify({ ...profile, gender: profile.gender || undefined })
       });
       await refreshUser();
       setNotice("Profile details updated.");
@@ -99,15 +100,24 @@ export function ProfilePage() {
 
   async function submitVerification(e) {
     e.preventDefault();
+    const form = e.currentTarget;
     setNotice("");
     setError("");
+    if (idFile.size > 5 * 1024 * 1024) {
+      setError("That file is over 5 MB. Upload a smaller one.");
+      return;
+    }
     try {
       await apiRequest("/profiles/verify", {
         method: "POST",
-        body: JSON.stringify({ id_document_url: docUrl })
+        headers: { "Content-Type": idFile.type },
+        body: idFile
       });
       await refreshUser();
-      setNotice("Verification request submitted for admin review.");
+      form.reset();
+      setIdFile(null);
+      setIdUploadedAt(new Date().toISOString());
+      setNotice("ID uploaded for admin review.");
     } catch (err) {
       setError(err.message);
     }
@@ -216,6 +226,21 @@ export function ProfilePage() {
               </div>
             </div>
             <div>
+              <label htmlFor="profile-gender" className="block text-xs font-medium text-slate-700">Gender</label>
+              <select
+                id="profile-gender"
+                required
+                value={profile.gender}
+                onChange={(e) => setProfile({ ...profile, gender: e.target.value })}
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-slate-900 focus:bg-white"
+              >
+                <option value="" disabled>Choose one</option>
+                <option value="female">Female</option>
+                <option value="male">Male</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div>
               <label htmlFor="profile-short-bio" className="block text-xs font-medium text-slate-700">Short Bio</label>
               <textarea
                 id="profile-short-bio"
@@ -234,15 +259,22 @@ export function ProfilePage() {
           <div>
             <h2 className="text-lg font-bold text-slate-950">Profile Verification</h2>
             <p className="mt-1 text-xs text-slate-600">
-              Submit a government ID or student ID link/reference for admin verification.
+              Upload a government or student ID (JPG, PNG or PDF, up to 5 MB). It is stored
+              encrypted, and only admins can open it.
             </p>
+            {idUploadedAt && (
+              <p className="mt-2 text-xs text-slate-700">
+                Last uploaded on {new Date(idUploadedAt).toLocaleDateString()}. A new upload replaces it
+                and needs a new review.
+              </p>
+            )}
             <form onSubmit={submitVerification} className="mt-4 space-y-3">
               <input
-                type="text"
+                type="file"
                 required
-                value={docUrl}
-                onChange={(e) => setDocUrl(e.target.value)}
-                placeholder="https://example.com/id-proof.pdf or ID-Ref-123"
+                aria-label="ID document"
+                accept="image/jpeg,image/png,application/pdf"
+                onChange={(e) => setIdFile(e.target.files[0] || null)}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-slate-900 focus:bg-white"
               />
               <Button type="submit" variant="secondary" size="sm">
@@ -371,6 +403,33 @@ export function ProfilePage() {
                 onChange={(e) => setPrefs({ ...prefs, cleanliness_level: e.target.value })}
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
               />
+            </div>
+
+            <div>
+              <label htmlFor="profile-guests" className="block text-xs font-medium text-slate-700">Guests at Home</label>
+              <select
+                id="profile-guests"
+                value={prefs.guests_policy}
+                onChange={(e) => setPrefs({ ...prefs, guests_policy: e.target.value })}
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
+              >
+                <option value="rarely">Rarely</option>
+                <option value="occasional">Occasionally</option>
+                <option value="often">Often</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="profile-roommate-gender" className="block text-xs font-medium text-slate-700">Preferred Roommate Gender</label>
+              <select
+                id="profile-roommate-gender"
+                value={prefs.gender_preference}
+                onChange={(e) => setPrefs({ ...prefs, gender_preference: e.target.value })}
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
+              >
+                <option value="any">Any</option>
+                <option value="female">Female</option>
+                <option value="male">Male</option>
+              </select>
             </div>
 
             <div className="sm:col-span-3 flex flex-wrap gap-5 pt-1 text-xs font-medium text-slate-700">

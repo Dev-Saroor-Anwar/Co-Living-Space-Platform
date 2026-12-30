@@ -40,6 +40,7 @@ describe("checkProductionEnv", () => {
   const good = {
     NODE_ENV: "production",
     JWT_SECRET: "k3V9qP2xL8mZ4tR7wY1nB6cF0hJ5sD9a",
+    DOCUMENT_KEY: "b7Qw2ZkX9vTn4RjL0sYh6PdG3mAe8UcF",
     DATABASE_URL: "postgres://x",
     CLIENT_URL: "https://app.example.com",
     BREVO_API_KEY: "key",
@@ -60,6 +61,6 @@ describe("checkProductionEnv", () => {
   });
 
   it("lists every missing setting", () => {
-    expect(checkProductionEnv({ NODE_ENV: "production" })).toHaveLength(5);
+    expect(checkProductionEnv({ NODE_ENV: "production" })).toHaveLength(6);
   });
 });

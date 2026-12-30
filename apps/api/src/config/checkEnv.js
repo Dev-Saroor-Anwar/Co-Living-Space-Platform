@@ -8,6 +8,10 @@ export function checkProductionEnv(env = process.env) {
   if (secret.length < 32 || /change|secret|dev_fallback/i.test(secret)) {
     problems.push("JWT_SECRET must be a random value of at least 32 characters");
   }
+  const documentKey = env.DOCUMENT_KEY || "";
+  if (documentKey.length < 32 || /change|secret|dev_fallback/i.test(documentKey)) {
+    problems.push("DOCUMENT_KEY must be a random value of at least 32 characters (it encrypts ID documents)");
+  }
   if (!env.DATABASE_URL) problems.push("DATABASE_URL is required");
   if (!env.CLIENT_URL) problems.push("CLIENT_URL is required (the web app's address, for CORS and email links)");
   if (!env.BREVO_API_KEY) problems.push("BREVO_API_KEY is required to send verification emails");

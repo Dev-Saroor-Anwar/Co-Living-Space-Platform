@@ -33,10 +33,10 @@ async function seed() {
     `INSERT INTO roommate_preferences
       (user_id, budget_min, budget_max, preferred_city, preferred_room_type, gender_preference, sleep_schedule, cleanliness_level, smoking, pets, work_from_home, guests_policy)
      VALUES
-      ($1, 250, 420, 'Bengaluru', 'shared', 'female', 'early_bird', 5, FALSE, FALSE, TRUE, 'rarely'),
-      ($2, 220, 400, 'Bengaluru', 'shared', 'any', 'early_bird', 4, FALSE, FALSE, TRUE, 'occasional'),
-      ($3, 180, 340, 'Bengaluru', 'shared', 'female', 'flexible', 4, FALSE, TRUE, FALSE, 'rarely'),
-      ($4, 200, 380, 'Pune', 'private', 'male', 'night_owl', 3, FALSE, FALSE, FALSE, 'often')`,
+      ($1, 7000, 12000, 'Bengaluru', 'shared', 'female', 'early_bird', 5, FALSE, FALSE, TRUE, 'rarely'),
+      ($2, 6000, 11000, 'Bengaluru', 'shared', 'any', 'early_bird', 4, FALSE, FALSE, TRUE, 'occasional'),
+      ($3, 5000, 9500, 'Bengaluru', 'shared', 'female', 'flexible', 4, FALSE, TRUE, FALSE, 'rarely'),
+      ($4, 5000, 10000, 'Pune', 'private', 'male', 'night_owl', 3, FALSE, FALSE, FALSE, 'often')`,
     [
       byEmail["ananya@coliving.local"],
       byEmail["rohan@coliving.local"],
@@ -99,10 +99,10 @@ async function seed() {
   const roomRes = await pool.query(
     `INSERT INTO rooms (property_id, title, room_type, rent_monthly, deposit_amount, capacity, occupied_count, available_from, is_available)
      VALUES
-       ($1, 'Twin Sharing Balcony Room', 'shared', 320, 600, 2, 1, CURRENT_DATE, TRUE),
-       ($1, 'Private Studio Suite', 'private', 480, 900, 1, 0, CURRENT_DATE, TRUE),
-       ($2, '2-Bed Ergonomic Loft', 'shared', 360, 700, 2, 1, CURRENT_DATE, TRUE),
-       ($3, '3-Bed Campus Shared Room', 'shared', 220, 400, 3, 1, CURRENT_DATE, TRUE)
+       ($1, 'Twin Sharing Balcony Room', 'shared', 8500, 17000, 2, 1, CURRENT_DATE, TRUE),
+       ($1, 'Private Studio Suite', 'private', 14500, 29000, 1, 0, CURRENT_DATE, TRUE),
+       ($2, '2-Bed Ergonomic Loft', 'shared', 9500, 19000, 2, 0, CURRENT_DATE, TRUE),
+       ($3, '3-Bed Campus Shared Room', 'shared', 6000, 12000, 3, 1, CURRENT_DATE, TRUE)
      RETURNING id, title`,
     [propId["Maple Residency"], propId["Studio 42 Loft"], propId["Oakwood Student House"]]
   );
@@ -113,12 +113,15 @@ async function seed() {
     `INSERT INTO bookings (room_id, tenant_id, move_in_date, status, message)
      VALUES
        ($1, $3, CURRENT_DATE + INTERVAL '5 days', 'approved', 'Looking forward to moving in next week.'),
+       ($5, $6, CURRENT_DATE, 'approved', 'Close to my campus, happy to share.'),
        ($2, $4, CURRENT_DATE + INTERVAL '10 days', 'pending', 'Hi, I work nearby and would love to book the shared loft.')`,
     [
       roomId["Twin Sharing Balcony Room"],
       roomId["2-Bed Ergonomic Loft"],
       byEmail["rohan@coliving.local"],
-      byEmail["ananya@coliving.local"]
+      byEmail["ananya@coliving.local"],
+      roomId["3-Bed Campus Shared Room"],
+      byEmail["kabir@coliving.local"]
     ]
   );
 

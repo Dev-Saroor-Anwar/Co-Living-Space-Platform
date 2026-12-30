@@ -6,6 +6,7 @@ import { useAuth } from "../context/AuthContext";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
+import { formatDate, todayISO } from "../utils/date";
 
 export function PropertyDetailPage() {
   const { id } = useParams();
@@ -86,6 +87,10 @@ export function PropertyDetailPage() {
     viewer_has_preferences: viewerHasPreferences
   } = data;
 
+  const selectedRoom = rooms.find((r) => r.id === selectedRoomId);
+  const earliestMoveIn =
+    selectedRoom?.available_from > todayISO() ? selectedRoom.available_from : todayISO();
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 space-y-6">
       <Link
@@ -110,6 +115,12 @@ export function PropertyDetailPage() {
                 </Badge>
               )}
             </div>
+
+            {property.approval_status !== "approved" && (
+              <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                Preview only. This listing is {property.approval_status}, so tenants can't see it.
+              </p>
+            )}
 
             <h1 className="mt-3 text-3xl font-bold tracking-tight text-slate-950">
               {property.name}
@@ -160,7 +171,7 @@ export function PropertyDetailPage() {
                 return (
                   <div
                     key={room.id}
-                    onClick={() => openBeds > 0 && setSelectedRoomId(room.id)}
+                    onClick={() => openBeds > 0 && room.is_available && setSelectedRoomId(room.id)}
                     className={`rounded-2xl border p-4 transition-all cursor-pointer ${
                       selected
                         ? "border-slate-950 bg-slate-50"
@@ -174,6 +185,13 @@ export function PropertyDetailPage() {
                         </p>
                         <p className="mt-0.5 text-xs text-slate-600 capitalize">
                           {room.room_type} room | {openBeds} of {room.capacity} beds open
+                        </p>
+                        <p className="mt-0.5 text-xs font-medium text-slate-700">
+                          {!room.is_available
+                            ? "Not accepting requests"
+                            : room.available_from > todayISO()
+                              ? `Available from ${formatDate(room.available_from)}`
+                              : "Available now"}
                         </p>
                       </div>
                       <div className="text-right">
@@ -313,6 +331,7 @@ export function PropertyDetailPage() {
                       id="booking-move-in-date"
                       type="date"
                       required
+                      min={earliestMoveIn}
                       value={moveInDate}
                       onChange={(e) => setMoveInDate(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 py-2 text-sm outline-none focus:border-slate-900 focus:bg-white"

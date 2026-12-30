@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { apiRequest } from "../api";
+import { apiRequest, downloadFile } from "../api";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
+import { formatDate } from "../utils/date";
 
 function KpiCard({ label, value, detail }) {
   return (
@@ -108,7 +109,9 @@ export function AdminDashboardPage() {
   const [amenities, setAmenities] = useState([]);
   const [complaints, setComplaints] = useState([]);
   const [newAmenity, setNewAmenity] = useState({ name: "", category: "essentials" });
+  const [rename, setRename] = useState({ from: "", to: "" });
   const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
 
   const latestLoad = useRef(0);
 
@@ -147,56 +150,53 @@ export function AdminDashboardPage() {
 
   function openTab(id) {
     setTab(id);
+    setActionError("");
     loadAdminData();
   }
 
-  async function verifyUser(id, verification_status) {
-    await apiRequest(`/admin/users/${id}/verify`, {
-      method: "PATCH",
-      body: JSON.stringify({ verification_status })
-    });
-    loadAdminData();
+  // Runs an admin action, then reloads. A failure is shown and keeps the page as it was.
+  async function run(path, method, body) {
+    setActionError("");
+    try {
+      await apiRequest(`/admin${path}`, { method, body: body && JSON.stringify(body) });
+      loadAdminData();
+      return true;
+    } catch (err) {
+      setActionError(err.message || "Something went wrong");
+      return false;
+    }
   }
 
-  async function toggleUserActive(id, is_active) {
-    await apiRequest(`/admin/users/${id}/status`, {
-      method: "PATCH",
-      body: JSON.stringify({ is_active })
-    });
-    loadAdminData();
-  }
+  const verifyUser = (id, verification_status) =>
+    run(`/users/${id}/verify`, "PATCH", { verification_status });
+  const toggleUserActive = (id, is_active) => run(`/users/${id}/status`, "PATCH", { is_active });
+  const updatePropertyApproval = (id, approval_status) =>
+    run(`/properties/${id}/approval`, "PATCH", { approval_status });
+  const deleteAmenity = (id) => run(`/amenities/${id}`, "DELETE");
+  const updateComplaint = (id, status) => run(`/complaints/${id}`, "PATCH", { status });
 
-  async function updatePropertyApproval(id, approval_status) {
-    await apiRequest(`/admin/properties/${id}/approval`, {
-      method: "PATCH",
-      body: JSON.stringify({ approval_status })
-    });
-    loadAdminData();
+  async function openDocument(user) {
+    setActionError("");
+    try {
+      await downloadFile(`/admin/users/${user.id}/document`, `id-user-${user.id}`);
+    } catch (err) {
+      setActionError(err.message);
+    }
   }
 
   async function addAmenity(e) {
     e.preventDefault();
-    if (!newAmenity.name.trim()) return;
-    await apiRequest("/admin/amenities", {
-      method: "POST",
-      body: JSON.stringify(newAmenity)
-    });
-    setNewAmenity({ name: "", category: "essentials" });
-    loadAdminData();
+    if (await run("/amenities", "POST", newAmenity)) {
+      setNewAmenity({ name: "", category: newAmenity.category });
+    }
   }
 
-  async function deleteAmenity(id) {
-    await apiRequest(`/admin/amenities/${id}`, { method: "DELETE" });
-    loadAdminData();
+  async function renameCategory(e) {
+    e.preventDefault();
+    if (await run("/amenity-categories", "PATCH", rename)) setRename({ from: "", to: "" });
   }
 
-  async function updateComplaint(id, status) {
-    await apiRequest(`/admin/complaints/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ status })
-    });
-    loadAdminData();
-  }
+  const categories = [...new Set(amenities.map((a) => a.category))].sort();
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 space-y-6">
@@ -281,6 +281,12 @@ export function AdminDashboardPage() {
         ))}
       </div>
 
+      {actionError && (
+        <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
+          {actionError}
+        </div>
+      )}
+
       {tab === "users" && (
         <Card className="p-6 space-y-3">
           {users.map((u) => (
@@ -304,6 +310,11 @@ export function AdminDashboardPage() {
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
+                {u.has_id_document && (
+                  <Button variant="secondary" size="sm" onClick={() => openDocument(u)}>
+                    Download ID
+                  </Button>
+                )}
                 {u.verification_status !== "verified" && (
                   <Button size="sm" onClick={() => verifyUser(u.id, "verified")}>
                     Verify
@@ -349,8 +360,28 @@ export function AdminDashboardPage() {
                   </Badge>
                 </div>
                 <p className="mt-0.5 text-xs text-slate-600">
-                  {p.address}, {p.city} | Host: {p.owner_name} ({p.owner_email})
+                  {p.address}, {p.city} | Host: {p.owner_name} ({p.owner_email}),{" "}
+                  {p.owner_verification === "verified" ? "ID verified" : "ID not verified"}
                 </p>
+                <details className="mt-1 text-xs text-slate-600">
+                  <summary className="cursor-pointer py-2 font-semibold text-slate-800">
+                    Listing details ({p.rooms.length} room{p.rooms.length === 1 ? "" : "s"})
+                  </summary>
+                  <div className="space-y-1">
+                    <p>{p.description || "No description."}</p>
+                    <p>For: {{ coed: "Co-ed", female: "Female only", male: "Male only" }[p.gender_preference]}</p>
+                    <p>House rules: {p.house_rules || "None given"}</p>
+                    <p>Amenities: {p.amenities.join(", ") || "None given"}</p>
+                    <ul className="list-disc pl-4">
+                      {p.rooms.map((r) => (
+                        <li key={r.id}>
+                          {r.title}: {r.room_type}, ₹{r.rent_monthly}/mo, deposit ₹{r.deposit_amount},{" "}
+                          {r.capacity} bed{r.capacity === 1 ? "" : "s"}, from {formatDate(r.available_from)}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </details>
               </div>
               <div className="flex gap-2">
                 {p.approval_status !== "approved" && (
@@ -387,19 +418,49 @@ export function AdminDashboardPage() {
               onChange={(e) => setNewAmenity({ ...newAmenity, name: e.target.value })}
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
             />
-            <select
+            <input
+              type="text"
+              required
+              maxLength={40}
+              list="amenity-categories"
+              aria-label="Category"
+              placeholder="Category (pick or type a new one)"
               value={newAmenity.category}
-              onChange={(e) =>
-                setNewAmenity({ ...newAmenity, category: e.target.value })
-              }
+              onChange={(e) => setNewAmenity({ ...newAmenity, category: e.target.value })}
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
-            >
-              <option value="essentials">Essentials</option>
-              <option value="connectivity">Connectivity</option>
-              <option value="safety">Safety</option>
-              <option value="lifestyle">Lifestyle</option>
-            </select>
+            />
+            <datalist id="amenity-categories">
+              {categories.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
             <Button type="submit" size="sm">Add amenity</Button>
+          </form>
+
+          <form onSubmit={renameCategory} className="flex flex-wrap gap-2">
+            <select
+              required
+              aria-label="Category to rename"
+              value={rename.from}
+              onChange={(e) => setRename({ ...rename, from: e.target.value })}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm capitalize"
+            >
+              <option value="">Category to rename</option>
+              {categories.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+            <input
+              type="text"
+              required
+              maxLength={40}
+              aria-label="New category name"
+              placeholder="New category name"
+              value={rename.to}
+              onChange={(e) => setRename({ ...rename, to: e.target.value })}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
+            />
+            <Button type="submit" variant="secondary" size="sm">Rename category</Button>
           </form>
 
           <div className="flex flex-wrap gap-2">

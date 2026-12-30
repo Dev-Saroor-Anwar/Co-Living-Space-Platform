@@ -12,5 +12,7 @@ await applySchema();
 
 export default {
   query: (text, params) => db.query(text, params),
+  // PGlite has a single connection, so a "client" is the same database.
+  connect: async () => ({ query: (text, params) => db.query(text, params), release() {} }),
   end: () => db.close()
 };

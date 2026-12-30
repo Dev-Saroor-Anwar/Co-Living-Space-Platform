@@ -16,6 +16,25 @@ router.get("/amenities/list", async (req, res, next) => {
   }
 });
 
+// Live figures for the home page.
+router.get("/stats", async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT COUNT(DISTINCT p.id)::int AS listings,
+              COUNT(DISTINCT LOWER(TRIM(p.city)))::int AS cities,
+              COUNT(DISTINCT p.owner_id) FILTER (WHERE u.verification_status = 'verified')::int AS verified_hosts,
+              COALESCE(SUM(r.capacity - r.occupied_count) FILTER (WHERE r.is_available), 0)::int AS open_beds
+       FROM properties p
+       JOIN users u ON u.id = p.owner_id
+       LEFT JOIN rooms r ON r.property_id = p.id
+       WHERE p.approval_status = 'approved'`
+    );
+    return res.json({ stats: result.rows[0] });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 router.get("/", async (req, res, next) => {
   try {
     const { q, city, minBudget, maxBudget, roomType, gender, amenity } = req.query;
@@ -37,26 +56,25 @@ router.get("/", async (req, res, next) => {
       params.push(gender);
       conditions.push(`p.gender_preference = $${params.length}`);
     }
+    // Room type and both budget bounds must hold for the same bookable room.
+    // Otherwise a property with a cheap shared room and an expensive private one
+    // would match "private, cheap", which neither room is.
+    const roomConditions = [];
     if (roomType && roomType !== "all") {
       params.push(roomType);
-      conditions.push(
-        `EXISTS (SELECT 1 FROM rooms r WHERE r.property_id = p.id AND r.room_type = $${params.length} AND r.is_available = TRUE)`
-      );
+      roomConditions.push(`r.room_type = $${params.length}`);
     }
-    // Both budget bounds must hold for the same room, otherwise a property with
-    // one cheap and one expensive room would match a range that neither fits.
-    const rentConditions = [];
     if (minBudget) {
       params.push(Number(minBudget));
-      rentConditions.push(`r.rent_monthly >= $${params.length}`);
+      roomConditions.push(`r.rent_monthly >= $${params.length}`);
     }
     if (maxBudget) {
       params.push(Number(maxBudget));
-      rentConditions.push(`r.rent_monthly <= $${params.length}`);
+      roomConditions.push(`r.rent_monthly <= $${params.length}`);
     }
-    if (rentConditions.length > 0) {
+    if (roomConditions.length > 0) {
       conditions.push(
-        `EXISTS (SELECT 1 FROM rooms r WHERE r.property_id = p.id AND ${rentConditions.join(" AND ")})`
+        `EXISTS (SELECT 1 FROM rooms r WHERE r.property_id = p.id AND r.is_available = TRUE AND ${roomConditions.join(" AND ")})`
       );
     }
     if (amenity) {
@@ -131,7 +149,6 @@ router.get("/:id", optionalAuth, async (req, res, next) => {
     const propRes = await pool.query(
       `SELECT p.*,
               u.name AS owner_name,
-              u.phone AS owner_phone,
               u.verification_status AS owner_verification
        FROM properties p
        JOIN users u ON u.id = p.owner_id
@@ -139,7 +156,11 @@ router.get("/:id", optionalAuth, async (req, res, next) => {
       [req.params.id]
     );
 
-    if (propRes.rows.length === 0) {
+    // Only the owner and admins can open a listing that isn't approved. Everyone
+    // else gets the same answer as for a listing that doesn't exist.
+    const property = propRes.rows[0];
+    const canPreview = req.user && (req.user.role === "admin" || req.user.id === property?.owner_id);
+    if (!property || (property.approval_status !== "approved" && !canPreview)) {
       return res.status(404).json({ message: "Property not found" });
     }
 
@@ -160,7 +181,7 @@ router.get("/:id", optionalAuth, async (req, res, next) => {
     const residentsRes = await pool.query(
       `SELECT DISTINCT u.id, u.name, u.occupation, u.gender, u.verification_status,
               rp.id IS NOT NULL AS has_preferences,
-              rp.budget_min, rp.budget_max, rp.preferred_city, rp.sleep_schedule,
+              rp.budget_min, rp.budget_max, rp.preferred_city, rp.gender_preference, rp.sleep_schedule,
               rp.cleanliness_level, rp.smoking, rp.pets, rp.work_from_home, rp.guests_policy
        FROM bookings b
        JOIN rooms r ON r.id = b.room_id
@@ -177,7 +198,8 @@ router.get("/:id", optionalAuth, async (req, res, next) => {
     const isTenant = req.user?.role === "tenant";
     if (isTenant) {
       const prefRes = await pool.query(
-        "SELECT * FROM roommate_preferences WHERE user_id = $1",
+        `SELECT rp.*, u.gender FROM roommate_preferences rp
+         JOIN users u ON u.id = rp.user_id WHERE rp.user_id = $1`,
         [req.user.id]
       );
       myPrefs = prefRes.rows[0] || null;
@@ -205,7 +227,7 @@ router.get("/:id", optionalAuth, async (req, res, next) => {
     });
 
     return res.json({
-      property: propRes.rows[0],
+      property,
       rooms: roomsRes.rows,
       amenities: amenitiesRes.rows,
       current_residents: residents,
@@ -257,13 +279,25 @@ router.put("/:id", authenticate, authorize("owner", "admin"), async (req, res, n
   try {
     const { name, description, address, city, gender_preference, house_rules, amenity_ids } = req.body;
 
-    const existing = await pool.query("SELECT owner_id FROM properties WHERE id = $1", [req.params.id]);
+    const existing = await pool.query("SELECT * FROM properties WHERE id = $1", [req.params.id]);
     if (existing.rows.length === 0) {
       return res.status(404).json({ message: "Property not found" });
     }
     if (req.user.role !== "admin" && existing.rows[0].owner_id !== req.user.id) {
       return res.status(403).json({ message: "You do not own this property" });
     }
+
+    // An admin approved what the listing said at the time. When its owner changes
+    // what it is, where it is or who it's for, or edits a rejected listing, it
+    // goes back for review. Admin edits don't need one.
+    const current = existing.rows[0];
+    const reviewed = { name, description, address, city, gender_preference };
+    const changed = Object.entries(reviewed).some(
+      ([key, value]) => value !== undefined && value !== null && String(value).trim() !== String(current[key] ?? "").trim()
+    );
+    const needsReview =
+      req.user.role !== "admin" &&
+      (current.approval_status === "rejected" || (current.approval_status === "approved" && changed));
 
     const updated = await pool.query(
       `UPDATE properties
@@ -272,10 +306,11 @@ router.put("/:id", authenticate, authorize("owner", "admin"), async (req, res, n
            address = COALESCE($3, address),
            city = COALESCE($4, city),
            gender_preference = COALESCE($5, gender_preference),
-           house_rules = COALESCE($6, house_rules)
+           house_rules = COALESCE($6, house_rules),
+           approval_status = CASE WHEN $8::boolean THEN 'pending' ELSE approval_status END
        WHERE id = $7
        RETURNING *`,
-      [name, description, address, city, gender_preference, house_rules, req.params.id]
+      [name, description, address, city, gender_preference, house_rules, req.params.id, needsReview]
     );
 
     if (Array.isArray(amenity_ids)) {
@@ -288,7 +323,7 @@ router.put("/:id", authenticate, authorize("owner", "admin"), async (req, res, n
       }
     }
 
-    return res.json({ property: updated.rows[0] });
+    return res.json({ property: updated.rows[0], sent_for_review: needsReview });
   } catch (err) {
     return next(err);
   }
