@@ -13,11 +13,15 @@ router.post("/", authenticate, authorize("tenant"), async (req, res, next) => {
     }
 
     const roomRes = await pool.query(
-      `SELECT r.*, p.approval_status
+      `SELECT r.*, p.approval_status, p.gender_preference,
+              -- One day of slack, because the visitor's "today" can be behind the server's.
+              $2::date < CURRENT_DATE - 1 AS in_past,
+              $2::date < r.available_from AS too_early,
+              (SELECT gender FROM users WHERE id = $3) AS tenant_gender
        FROM rooms r
        JOIN properties p ON p.id = r.property_id
        WHERE r.id = $1`,
-      [room_id]
+      [room_id, move_in_date, req.user.id]
     );
     const room = roomRes.rows[0];
     if (!room || room.approval_status !== "approved") {
@@ -25,6 +29,20 @@ router.post("/", authenticate, authorize("tenant"), async (req, res, next) => {
     }
     if (!room.is_available || room.occupied_count >= room.capacity) {
       return res.status(400).json({ message: "This room is currently full" });
+    }
+
+    if (room.in_past) {
+      return res.status(400).json({ message: "Move-in date can't be in the past" });
+    }
+    if (room.too_early) {
+      return res.status(400).json({ message: `This room is available from ${room.available_from}. Pick that date or later.` });
+    }
+    if (room.gender_preference !== "coed" && room.tenant_gender !== room.gender_preference) {
+      return res.status(403).json({
+        message: `This property is for ${room.gender_preference} tenants only.${
+          room.tenant_gender ? "" : " Add your gender on your profile, then try again."
+        }`
+      });
     }
 
     const dup = await pool.query(
@@ -139,10 +157,11 @@ router.patch("/:id/status", authenticate, async (req, res, next) => {
         return res.status(400).json({ message: `This booking is already ${booking.status}` });
       }
       if (booking.status === "approved") {
+        // Reopen a room that closed because it was full, but not one the owner paused.
         await client.query(
           `UPDATE rooms
-           SET occupied_count = GREATEST(0, occupied_count - 1),
-               is_available = TRUE
+           SET is_available = CASE WHEN occupied_count >= capacity THEN TRUE ELSE is_available END,
+               occupied_count = GREATEST(0, occupied_count - 1)
            WHERE id = $1`,
           [booking.room_id]
         );

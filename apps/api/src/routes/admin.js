@@ -2,7 +2,8 @@ import { Router } from "express";
 import pool from "../db/pool.js";
 import { authenticate, authorize } from "../middleware/auth.js";
 import { demandLevel } from "../utils/demand.js";
-import { notifyVerification } from "../services/notifications.js";
+import { decryptDocument } from "../utils/documents.js";
+import { notifyListingDecision, notifyVerification } from "../services/notifications.js";
 
 const router = Router();
 
@@ -190,11 +191,32 @@ router.get("/demand", async (req, res, next) => {
 router.get("/users", async (req, res, next) => {
   try {
     const result = await pool.query(
-      `SELECT id, name, email, role, phone, gender, occupation, verification_status, id_document_url, is_active, created_at
+      `SELECT id, name, email, role, phone, gender, occupation, verification_status, id_document_url, is_active, created_at,
+              EXISTS (SELECT 1 FROM id_documents d WHERE d.user_id = users.id) AS has_id_document
        FROM users
        ORDER BY created_at DESC`
     );
     return res.json({ users: result.rows });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// The uploaded ID itself. Always a download, so a file can't run as a page here.
+router.get("/users/:id/document", async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      "SELECT mime_type, content FROM id_documents WHERE user_id = $1",
+      [req.params.id]
+    );
+    const doc = result.rows[0];
+    if (!doc) return res.status(404).json({ message: "No ID document uploaded" });
+    res.set({
+      "Content-Type": doc.mime_type,
+      "Content-Disposition": "attachment",
+      "Cache-Control": "no-store"
+    });
+    return res.send(decryptDocument(doc.content));
   } catch (err) {
     return next(err);
   }
@@ -254,7 +276,11 @@ router.patch("/users/:id/status", async (req, res, next) => {
 router.get("/properties", async (req, res, next) => {
   try {
     const result = await pool.query(
-      `SELECT p.*, u.name AS owner_name, u.email AS owner_email
+      `SELECT p.*, u.name AS owner_name, u.email AS owner_email,
+              u.verification_status AS owner_verification,
+              COALESCE((SELECT json_agg(r ORDER BY r.id) FROM rooms r WHERE r.property_id = p.id), '[]'::json) AS rooms,
+              COALESCE((SELECT json_agg(a.name ORDER BY a.name) FROM property_amenities pa
+                        JOIN amenities a ON a.id = pa.amenity_id WHERE pa.property_id = p.id), '[]'::json) AS amenities
        FROM properties p
        JOIN users u ON u.id = p.owner_id
        ORDER BY p.approval_status = 'pending' DESC, p.created_at DESC`
@@ -272,13 +298,40 @@ router.patch("/properties/:id/approval", async (req, res, next) => {
       return res.status(400).json({ message: "Invalid approval status" });
     }
     const result = await pool.query(
-      "UPDATE properties SET approval_status = $1 WHERE id = $2 RETURNING *",
+      `WITH previous AS (
+         SELECT id, approval_status FROM properties WHERE id = $2 FOR UPDATE
+       )
+       UPDATE properties p
+       SET approval_status = $1
+       FROM previous
+       WHERE p.id = previous.id
+       RETURNING p.*, previous.approval_status AS previous_status`,
       [approval_status, req.params.id]
     );
     if (result.rows.length === 0) {
       return res.status(404).json({ message: "Property not found" });
     }
-    return res.json({ property: result.rows[0] });
+    const { previous_status, ...property } = result.rows[0];
+    if (previous_status !== property.approval_status) await notifyListingDecision(property);
+    return res.json({ property });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Categories are plain labels on amenities: a new one starts when an amenity
+// uses it, and renaming one to an existing name merges the two.
+const cleanCategory = (value) => String(value ?? "").trim().toLowerCase();
+
+router.patch("/amenity-categories", async (req, res, next) => {
+  try {
+    const from = cleanCategory(req.body.from);
+    const to = cleanCategory(req.body.to);
+    if (!from || !to) {
+      return res.status(400).json({ message: "Current and new category names are required" });
+    }
+    const result = await pool.query("UPDATE amenities SET category = $2 WHERE LOWER(category) = $1", [from, to]);
+    return res.json({ updated: result.rowCount ?? result.affectedRows });
   } catch (err) {
     return next(err);
   }
@@ -295,13 +348,18 @@ router.get("/amenities", async (req, res, next) => {
 
 router.post("/amenities", async (req, res, next) => {
   try {
-    const { name, category = "essentials" } = req.body;
-    if (!name) {
-      return res.status(400).json({ message: "Amenity name is required" });
+    const name = String(req.body.name || "").trim();
+    const category = cleanCategory(req.body.category ?? "essentials");
+    if (!name || !category) {
+      return res.status(400).json({ message: "Amenity name and category are required" });
+    }
+    const existing = await pool.query("SELECT 1 FROM amenities WHERE LOWER(name) = LOWER($1)", [name]);
+    if (existing.rows.length > 0) {
+      return res.status(409).json({ message: `"${name}" is already on the list` });
     }
     const result = await pool.query(
       "INSERT INTO amenities (name, category) VALUES ($1, $2) RETURNING *",
-      [name.trim(), category.trim()]
+      [name, category]
     );
     return res.status(201).json({ amenity: result.rows[0] });
   } catch (err) {

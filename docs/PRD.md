@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Product | Co-Living Space Platform (shown in the app as "CoLiving") |
-| Describes | The `develop` branch at commit `76dd4bd` (merge of PR #10) |
+| Describes | The `develop` branch with the audit fixes, password reset and day 7 test fixes included |
 | Last updated | 30 December 2026 |
 | Related | [Technical documentation](TECHNICAL.md), [README](../README.md) |
 
@@ -50,7 +50,7 @@ An account has exactly one role. A new account must confirm its email with a 6-d
 There are two separate kinds of verification:
 
 - **Email verified**: the person entered the code sent to their address. Required to sign in.
-- **ID verified**: an admin reviewed the ID link or reference the person submitted. Optional, and shown as a "Verified" or "Verified Host" badge.
+- **ID verified**: an admin reviewed the ID document the person uploaded. Optional, and shown as a "Verified" or "Verified Host" badge.
 
 ## 4. Features by role
 
@@ -58,40 +58,41 @@ There are two separate kinds of verification:
 
 - Browse approved properties, and search by name, area or city.
 - Filter by minimum and maximum budget, room type, gender preference and amenity. The page searches city through the text box; the API also has a separate city filter.
-- Open a property page: rooms, rent, deposit, free beds, house rules, amenities and current roommates.
+- Open an approved property page: rooms, rent, deposit, free beds, available-from date, house rules, amenities and current roommates.
 - Browse roommate profiles. Without saved preferences, every score is a neutral 50%.
-- Create a tenant or owner account.
+- Read housing guidelines and accommodation advice for students and professionals on the Resources page.
+- Create a tenant or owner account, and reset a forgotten password with an emailed code.
 
 ### Tenant
 
 - Everything a visitor can do.
-- Edit name, phone, occupation and bio.
-- Set roommate preferences: city, budget range, room type, sleep schedule, cleanliness (1 to 5), smoking, pets and work from home.
+- Edit name, phone, occupation, gender and bio, and change their password.
+- Set roommate preferences: city, budget range, room type, sleep schedule, cleanliness (1 to 5), guests, preferred roommate gender, smoking, pets and work from home.
 - See a compatibility score and up to three reasons for each roommate profile, and for each current resident of a property who has saved preferences.
-- Request to book a room with a move-in date and a short introduction.
+- Request to book a room with a move-in date and a short introduction. The date can't be in the past or before the room is available, and single-gender properties accept only tenants of that gender.
 - Follow each request in My Bookings: Pending, Approved, Rejected, Cancelled or Moved out.
 - Cancel a pending or approved booking. Cancelling an approved one frees the bed.
-- Submit an ID link or reference for verification.
+- Upload an ID (JPG, PNG or PDF, up to 5 MB) for verification.
 - Report an issue and see their earlier reports.
 - Receive booking updates in the notification bell and by email.
 
 ### Owner
 
-- Add and edit properties: name, address, city, gender preference, description, house rules and amenities. New properties wait for admin approval.
+- Add and edit properties: name, address, city, gender preference, description, house rules and amenities. New properties wait for admin approval. Changing the name, address, city, description or gender preference of an approved property, or saving a rejected one, sends it for approval again.
 - Add and edit rooms: type, rent, deposit, capacity, and available-from date. An existing room can be paused with "Accepting booking requests".
 - Approve or reject booking requests. Approving takes one bed, and a full room closes automatically.
 - See current tenants and mark them as moved out, which frees the bed.
 - See past tenants and closed requests.
-- Edit their profile, submit an ID and report an issue.
-- Receive a notification and email for new requests and cancellations.
+- Edit their profile, upload an ID and report an issue.
+- Receive a notification and email for new requests, cancellations and listing decisions.
 
 ### Admin
 
 - See the KPI cards described in section 6.
 - See occupancy and demand by city, and a summary by room type.
-- Verify or reject a user's ID, and activate or deactivate accounts.
-- Approve or reject property listings.
-- Add and remove amenities in four categories: Essentials, Connectivity, Safety and Lifestyle.
+- Download and check a user's ID, verify or reject it, and activate or deactivate accounts. Deactivating ends the user's access at once.
+- Approve or reject property listings after seeing their rooms, rent, rules and amenities.
+- Add and remove amenities, and create or rename amenity categories.
 - Move complaints to In review or Resolved.
 - Open the Owner Portal for properties the admin account itself created.
 
@@ -109,8 +110,8 @@ The score is points earned out of 100, rounded to a whole percentage.
 | Pets | 10 | Same answer |
 | Work from home | 5 | Same answer |
 | Guest policy | 5 | Same policy |
+| Gender preference | 10 | Only counted when one of the two has a preference and the other person's gender is known. The total is then out of 110 |
 
-Guest policy counts towards the score and is stored for each user, but the profile page has no field for it. Everyone who signs up therefore keeps the default, "occasional". Roommate gender preference is also stored, but it has no field and does not affect the score.
 
 ## 5. User flow
 
@@ -127,8 +128,8 @@ Guest policy counts towards the score and is stored for each user, but the profi
 
 ### Supporting flows
 
-- **Listing:** the owner adds a property and its rooms, an admin approves it, and it appears on Explore Spaces.
-- **ID verification:** the user submits a link or reference, the status becomes pending, and an admin verifies or rejects it. The user is not notified of the result.
+- **Listing:** the owner adds a property and its rooms, an admin approves it, the owner is notified, and it appears on Explore Spaces.
+- **ID verification:** the user uploads a document, the status becomes pending, and an admin verifies or rejects it. The user is notified of the result.
 - **Complaint:** any signed-in user reports an issue, and an admin moves it from Open to In review to Resolved.
 
 ## 6. KPIs and how each is calculated
@@ -162,15 +163,15 @@ No numeric KPI targets have been agreed.
 
 | Requirement | Result | Evidence |
 | --- | --- | --- |
-| Page load under 3 seconds | Lighthouse mobile performance 92 to 94, largest contentful paint 2.5 to 2.9 s on public pages | Reported, measured on a local production build. Not checked on a hosted site |
-| Small first load | Main JavaScript bundle is 94.9 KB gzipped; most other pages load on demand | Checked by running the build |
+| Page load under 3 seconds | Lighthouse mobile performance 95 to 100, largest contentful paint 1.5 to 2.7 s on six public pages | Measured on a local production build before the audit fixes; home, property and Resources were measured again after them. Not checked on a hosted site |
+| Small first load | Main JavaScript bundle is about 95 KB gzipped; most other pages load on demand | Checked by running the build |
 | Accessibility | Lighthouse 100 on public pages | Reported. Not a full accessibility audit |
 | Best practices | Lighthouse 100 on public pages | Reported |
 | Mobile first | No sideways scrolling at 320 and 375 px, tap targets at least 36 px | Reported |
 | Secure sign-in and role-based access | Hashed passwords, signed tokens, role checks on protected routes, rate limits | Checked in the code and by calling the API |
-| Encrypted traffic | Depends on the hosting provider's HTTPS | Not checked, because nothing is deployed yet |
+| Encrypted data | Passwords are hashed and ID documents are encrypted (AES-256-GCM) before they are stored. Encrypted traffic depends on the hosting provider's HTTPS | Storage checked by automated tests. HTTPS not checked, because nothing is deployed yet |
 | Many cities | City is data, not code. A new city needs no release | Checked in the code |
-| Automated tests | 28 of 28 pass | Checked by running `npm test` |
+| Automated tests | 77 of 77 pass | Checked by running `npm test` |
 
 Load, uptime and backup recovery have not been tested.
 
@@ -198,29 +199,24 @@ These are working assumptions, **not checked** with users or a lawyer.
 - Owners and tenants arrange rent, deposits and contracts outside the platform.
 - Users have an email address they can open during sign-up.
 - An admin is available to review listings and IDs. No review time is promised.
-- Admins can judge an ID from the link or reference supplied. The app does not store the document or check it with an outside service.
+- Admins can judge an ID from the uploaded document. The app does not check it with an outside service.
 - One booking takes one bed.
 - Owners keep move-outs up to date, because occupancy depends on it.
-- One currency is enough. The app currently shows amounts with "$".
+- One currency is enough. The app shows amounts in rupees (₹).
 
 ## 10. Known gaps in this version
 
-- There is no password reset or change-password feature. A user who forgets their password needs help from someone with database access.
-- Opening an unapproved property by its direct address still shows it. It is hidden from Explore Spaces and cannot be booked.
-- A room's available-from date is shown to the owner only, and the app accepts a move-in date before it.
-- Deactivating an account blocks new sign-ins, but an existing session keeps working until its token expires (7 days by default).
-- The admin page loads its data when opened and after an admin action, so new items from other users need a page refresh.
-- Unknown web addresses show an empty page body instead of a "not found" page.
-- Several footer links, such as "Contact Us" and "Housing Guidelines", lead to unrelated pages.
+- Listings, users and complaints load all at once, without paging.
+- Owners cannot unlist or delete a property.
+- Changing a password does not sign out other devices.
+- Terms of Use and Privacy Policy are named in the footer but have no pages yet.
 
 ## 11. Phase 2
 
 - Property photos
-- Private ID document upload
 - Privacy and Terms pages
 - Unlisting a property
 - Deleting an account
-- Notifying the owner when a property is approved
 - Rejection notes from the owner on a booking
 - Paging on Explore Spaces
 - A custom domain with authenticated email sending (SPF and DKIM)

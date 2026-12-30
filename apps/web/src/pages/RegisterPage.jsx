@@ -14,7 +14,7 @@ export function RegisterPage() {
     password: "",
     role: "tenant",
     phone: "",
-    gender: "female",
+    gender: "",
     occupation: "student"
   });
   const [error, setError] = useState("");
@@ -129,10 +129,12 @@ export function RegisterPage() {
               </label>
               <select
                 id="register-gender"
+                required
                 value={form.gender}
                 onChange={(e) => updateField("gender", e.target.value)}
                 className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-slate-900 focus:bg-white"
               >
+                <option value="" disabled>Choose one</option>
                 <option value="female">Female</option>
                 <option value="male">Male</option>
                 <option value="other">Other</option>

@@ -147,7 +147,7 @@ export function RoommatesPage() {
 
               <div className="mt-5 border-t border-slate-100 pt-3 text-xs text-slate-600 flex items-center justify-between">
                 <span>
-                  Budget: ₹{person.budget_min || 150} to ₹{person.budget_max || 600}
+                  Budget: ₹{person.budget_min ?? 5000} to ₹{person.budget_max ?? 20000}
                 </span>
                 <span className="capitalize">
                   {(person.sleep_schedule || "flexible").replace("_", " ")}

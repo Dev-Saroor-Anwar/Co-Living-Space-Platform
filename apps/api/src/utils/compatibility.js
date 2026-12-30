@@ -79,6 +79,21 @@ export function calculateCompatibility(prefA, prefB) {
     highlights.push("Matching visitor policy");
   }
 
+  // Gender preference (10 pts). Counts only when one of the two has a
+  // preference and the other person's gender is known.
+  const checks = [
+    [prefA.gender_preference, prefB.gender],
+    [prefB.gender_preference, prefA.gender]
+  ].filter(([wanted, gender]) => wanted && wanted !== "any" && gender);
+  if (checks.length > 0) {
+    maxPoints += 10;
+    if (checks.every(([wanted, gender]) => wanted === gender)) {
+      points += 10;
+    } else {
+      highlights.unshift("Outside a gender preference");
+    }
+  }
+
   const score = Math.round((points / maxPoints) * 100);
   return { score, highlights: highlights.slice(0, 3) };
 }

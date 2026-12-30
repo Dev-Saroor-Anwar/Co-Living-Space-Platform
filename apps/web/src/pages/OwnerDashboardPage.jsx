@@ -239,8 +239,8 @@ export function OwnerDashboardPage() {
     setNotice("");
     setError("");
     try {
-      await action();
-      setNotice(successMessage);
+      const result = await action();
+      setNotice(typeof successMessage === "function" ? successMessage(result) : successMessage);
       await loadAll();
       return true;
     } catch (err) {
@@ -279,7 +279,10 @@ export function OwnerDashboardPage() {
     e.preventDefault();
     const ok = await run(
       () => apiRequest(`/properties/${propertyId}`, { method: "PUT", body: JSON.stringify(propEdit) }),
-      "Property details updated."
+      (res) =>
+        res.sent_for_review
+          ? "Changes saved and sent for admin approval. The listing is hidden from tenants until then."
+          : "Property details updated."
     );
     if (ok) setEditingPropId(null);
   }
@@ -546,6 +549,13 @@ export function OwnerDashboardPage() {
                   <h3 className="sm:col-span-2 text-sm font-bold text-slate-950">
                     Edit property details
                   </h3>
+                  {prop.approval_status !== "pending" && (
+                    <p className="sm:col-span-2 text-xs text-slate-600">
+                      {prop.approval_status === "rejected"
+                        ? "Saving sends this listing for admin review again."
+                        : "Changing the name, address, city, description or gender preference sends the listing for admin review again and hides it until it's approved."}
+                    </p>
+                  )}
                   <PropertyFields form={propEdit} setForm={setPropEdit} amenities={amenities} />
                   <div className="sm:col-span-2 flex gap-2">
                     <Button type="submit" size="sm">Save changes</Button>
