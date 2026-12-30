@@ -1,5 +1,5 @@
 import pool from "../db/pool.js";
-import { sendNotificationEmail } from "./mailer.js";
+import { isReservedAddress, sendNotificationEmail } from "./mailer.js";
 
 // Saves an in-app notification and, unless email is false, emails a copy.
 // The email goes out in the background: a mail failure is logged but never
@@ -28,9 +28,7 @@ async function emailUser(userId, { title, body, link }) {
   );
   const user = userRes.rows[0];
   if (!user || !user.is_active) return;
-  // Demo and test accounts use reserved domains that can never receive mail;
-  // sending to them would only bounce and hurt the sender's reputation.
-  if (/\.(local|test|example|invalid|localhost)$/i.test(user.email)) return;
+  if (isReservedAddress(user.email)) return;
   await sendNotificationEmail({ to: user.email, name: user.name, title, body, link });
 }
 

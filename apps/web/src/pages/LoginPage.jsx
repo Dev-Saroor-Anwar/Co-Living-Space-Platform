@@ -16,12 +16,14 @@ export function LoginPage() {
   const { login, resendVerification } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(location.state?.email || "");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   const redirectTo = location.state?.from;
+  // Set after a password reset.
+  const notice = location.state?.notice;
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -78,6 +80,11 @@ export function LoginPage() {
           Access your shared room bookings, roommate matches, or property dashboard.
         </p>
 
+        {notice && !error && (
+          <div role="status" className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800">
+            {notice}
+          </div>
+        )}
         {error && (
           <div className="mt-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
             {error}
@@ -101,9 +108,18 @@ export function LoginPage() {
           </div>
 
           <div>
-            <label htmlFor="login-password" className="block text-xs font-medium text-slate-700">
-              Password
-            </label>
+            <div className="flex items-center justify-between">
+              <label htmlFor="login-password" className="block text-xs font-medium text-slate-700">
+                Password
+              </label>
+              <Link
+                to="/forgot-password"
+                state={{ email, from: redirectTo }}
+                className="-my-2.5 py-2.5 text-xs font-semibold text-slate-950 hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
             <input
                 id="login-password"
               type="password"
