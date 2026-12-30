@@ -41,6 +41,16 @@ CREATE TABLE IF NOT EXISTS email_verification_codes (
   last_sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Password reset codes, kept apart from sign-up codes so one can never be
+-- used as the other. One active code per user.
+CREATE TABLE IF NOT EXISTS password_reset_codes (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  code_hash TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  last_sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS roommate_preferences (
   id SERIAL PRIMARY KEY,
   user_id INTEGER UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,

@@ -31,6 +31,9 @@ export function ProfilePage() {
   const [docUrl, setDocUrl] = useState("");
   const [complaints, setComplaints] = useState([]);
   const [complaintForm, setComplaintForm] = useState({ subject: "", description: "" });
+  const [passwords, setPasswords] = useState({ current: "", next: "" });
+  const [passwordResult, setPasswordResult] = useState(null);
+  const [changingPassword, setChangingPassword] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
@@ -107,6 +110,26 @@ export function ProfilePage() {
       setNotice("Verification request submitted for admin review.");
     } catch (err) {
       setError(err.message);
+    }
+  }
+
+  // Its result shows inside the card, because the page's own notice is out of
+  // sight from there.
+  async function changePassword(e) {
+    e.preventDefault();
+    setPasswordResult(null);
+    setChangingPassword(true);
+    try {
+      const data = await apiRequest("/auth/change-password", {
+        method: "POST",
+        body: JSON.stringify({ current_password: passwords.current, new_password: passwords.next })
+      });
+      setPasswords({ current: "", next: "" });
+      setPasswordResult({ ok: true, message: data.message });
+    } catch (err) {
+      setPasswordResult({ ok: false, message: err.message });
+    } finally {
+      setChangingPassword(false);
     }
   }
 
@@ -383,6 +406,54 @@ export function ProfilePage() {
           </form>
         </Card>
       )}
+
+      <Card className="p-6">
+        <h2 className="text-lg font-bold text-slate-950">Change Password</h2>
+        <form onSubmit={changePassword} className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="profile-current-password" className="block text-xs font-medium text-slate-700">Current password</label>
+            <input
+              id="profile-current-password"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={passwords.current}
+              onChange={(e) => setPasswords({ ...passwords, current: e.target.value })}
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-slate-900 focus:bg-white"
+            />
+          </div>
+          <div>
+            <label htmlFor="profile-new-password" className="block text-xs font-medium text-slate-700">New password (min 6 characters)</label>
+            <input
+              id="profile-new-password"
+              type="password"
+              autoComplete="new-password"
+              required
+              minLength={6}
+              value={passwords.next}
+              onChange={(e) => setPasswords({ ...passwords, next: e.target.value })}
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-slate-900 focus:bg-white"
+            />
+          </div>
+          {passwordResult && (
+            <div
+              role={passwordResult.ok ? "status" : "alert"}
+              className={`sm:col-span-2 rounded-2xl border px-4 py-3 text-xs font-medium ${
+                passwordResult.ok
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                  : "border-rose-200 bg-rose-50 text-rose-700"
+              }`}
+            >
+              {passwordResult.message}
+            </div>
+          )}
+          <div className="sm:col-span-2">
+            <Button type="submit" size="sm" disabled={changingPassword}>
+              {changingPassword ? "Changing..." : "Change password"}
+            </Button>
+          </div>
+        </form>
+      </Card>
     </div>
   );
 }

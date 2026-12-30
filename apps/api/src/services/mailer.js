@@ -2,6 +2,12 @@ import { OTP_TTL_MINUTES } from "../utils/otp.js";
 
 const BREVO_URL = "https://api.brevo.com/v3/smtp/email";
 
+// Demo and test accounts use reserved domains that can never receive mail;
+// sending to them would only bounce and hurt the sender's reputation.
+export function isReservedAddress(email) {
+  return /\.(local|test|example|invalid|localhost)$/i.test(email);
+}
+
 // Sends the sign-up verification code through Brevo's transactional email API.
 // Without BREVO_API_KEY (local development) the code is printed to the API
 // terminal instead, so sign-up can be tested without an email account.
@@ -67,6 +73,31 @@ export async function sendVerificationCode({ to, name, code }) {
     to,
     name,
     subject: `${code} is your ${app} verification code`,
+    htmlContent,
+    textContent
+  });
+}
+
+export async function sendPasswordResetCode({ to, name, code }) {
+  const app = appName();
+  const textContent =
+    `Hi ${name},\n\nYour ${app} password reset code is ${code}.\n` +
+    `It expires in ${OTP_TTL_MINUTES} minutes.\n\n` +
+    `If you didn't ask to reset your password, you can ignore this email. Your password stays the same.`;
+  const htmlContent = `
+    <div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#0f172a">
+      <h2 style="margin:0 0 12px">Reset your password</h2>
+      <p>Hi ${escapeHtml(name)},</p>
+      <p>Enter this code to set a new password for your ${escapeHtml(app)} account:</p>
+      <p style="font-size:32px;font-weight:bold;letter-spacing:8px;margin:24px 0">${code}</p>
+      <p style="color:#64748b;font-size:13px">It expires in ${OTP_TTL_MINUTES} minutes.
+        If you didn't ask to reset your password, you can ignore this email. Your password stays the same.</p>
+    </div>`;
+
+  return sendEmail({
+    to,
+    name,
+    subject: `${code} is your ${app} password reset code`,
     htmlContent,
     textContent
   });
