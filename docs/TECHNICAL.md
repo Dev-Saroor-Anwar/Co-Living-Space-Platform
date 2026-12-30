@@ -1,6 +1,6 @@
 # CoLiving: Technical Documentation
 
-Describes the `develop` branch at commit `76dd4bd` (merge of PR #10). Last updated 30 December 2026.
+Describes the `develop` branch with the audit fixes, password reset and day 7 test fixes included. Last updated 30 December 2026.
 
 See also the [PRD](PRD.md) and the [README](../README.md).
 
@@ -63,8 +63,10 @@ PostgreSQL. The schema is in [`apps/api/src/db/schema.sql`](../apps/api/src/db/s
 
 | Table | Holds | Main columns and rules |
 | --- | --- | --- |
-| `users` | All accounts | Unique `email`, `password_hash`, `role` (tenant, owner, admin), `verification_status` (unverified, pending, verified, rejected), `id_document_url`, `is_active`, `email_verified_at`, `last_active_at` |
+| `users` | All accounts | Unique `email`, `password_hash`, `role` (tenant, owner, admin), `verification_status` (unverified, pending, verified, rejected), `id_document_url` (old typed references only), `is_active`, `email_verified_at`, `last_active_at` |
+| `id_documents` | The uploaded ID, one per user | `mime_type`, `content` (encrypted), `uploaded_at` |
 | `email_verification_codes` | The current sign-up code, one per user | `code_hash`, `expires_at`, `attempts`, `last_sent_at` |
+| `password_reset_codes` | The current password reset code, one per user | Same columns as the sign-up codes |
 | `roommate_preferences` | Lifestyle preferences, one row per user | Budget range, `preferred_city`, `preferred_room_type`, `gender_preference`, `sleep_schedule`, `cleanliness_level` (1 to 5), `smoking`, `pets`, `work_from_home`, `guests_policy` |
 | `properties` | Listings | `owner_id`, `name`, `description`, `address`, `city`, `gender_preference` (male, female, coed), `house_rules`, `approval_status` (pending, approved, rejected) |
 | `rooms` | Rooms in a property | `property_id`, `title`, `room_type` (shared, private), `rent_monthly`, `deposit_amount`, `capacity`, `occupied_count`, `available_from`, `is_available` |
@@ -77,6 +79,8 @@ PostgreSQL. The schema is in [`apps/api/src/db/schema.sql`](../apps/api/src/db/s
 ```mermaid
 erDiagram
   users ||--o| email_verification_codes : has
+  users ||--o| password_reset_codes : has
+  users ||--o| id_documents : uploads
   users ||--o| roommate_preferences : sets
   users ||--o{ properties : owns
   users ||--o{ bookings : requests
@@ -97,7 +101,7 @@ Deleting a user or property also deletes the rows that belong to it. The excepti
 
 The base path is `/api`. Requests and responses are JSON. Signed-in requests send `Authorization: Bearer <token>`.
 
-There are 41 endpoints. "Optional" means the endpoint works without a token and adds personal results with one.
+There are 47 endpoints. "Optional" means the endpoint works without a token and adds personal results with one.
 
 ### Health
 
@@ -113,6 +117,9 @@ There are 41 endpoints. "Optional" means the endpoint works without a token and 
 | POST | `/auth/verify-email` | Public | Confirm the code and receive a token |
 | POST | `/auth/resend-verification` | Public | Send a new code |
 | POST | `/auth/login` | Public | Sign in and receive a token |
+| POST | `/auth/forgot-password` | Public | Email a password reset code |
+| POST | `/auth/reset-password` | Public | Set a new password with the code |
+| POST | `/auth/change-password` | Signed in | Change the password, given the current one |
 | GET | `/auth/me` | Signed in | Current user |
 
 ### Profiles
@@ -122,7 +129,7 @@ There are 41 endpoints. "Optional" means the endpoint works without a token and 
 | GET | `/profiles/me` | Signed in | Own profile and preferences |
 | PUT | `/profiles/me` | Signed in | Update name, phone, gender, occupation and bio |
 | PUT | `/profiles/preferences` | Signed in | Save roommate preferences |
-| POST | `/profiles/verify` | Signed in | Submit an ID link or reference |
+| POST | `/profiles/verify` | Signed in | Upload an ID. The body is the file itself: JPG, PNG or PDF, up to 5 MB |
 | GET | `/profiles/roommates` | Optional | Tenant profiles with scores. Filters: `city`, `roomType`, `gender` |
 
 ### Properties and rooms
@@ -130,11 +137,12 @@ There are 41 endpoints. "Optional" means the endpoint works without a token and 
 | Method | Path | Access | Purpose |
 | --- | --- | --- | --- |
 | GET | `/properties` | Public | Approved properties. Filters: `q`, `city`, `minBudget`, `maxBudget`, `roomType`, `gender`, `amenity` |
+| GET | `/properties/stats` | Public | Live listing, city, verified host and open bed counts for the home page |
 | GET | `/properties/amenities/list` | Public | All amenities |
-| GET | `/properties/:id` | Optional | Property, rooms, amenities and current residents. Tenants also get match scores |
+| GET | `/properties/:id` | Optional | Property, rooms, amenities and current residents. Tenants also get match scores. Unapproved properties are a 404 for everyone except their owner and admins |
 | GET | `/properties/owner/mine` | Owner, admin | Own properties with rooms |
 | POST | `/properties` | Owner, admin | Create a property, pending approval |
-| PUT | `/properties/:id` | Its owner, admin | Update a property and its amenities |
+| PUT | `/properties/:id` | Its owner, admin | Update a property and its amenities. `sent_for_review` says whether the edit needs a new approval |
 | POST | `/properties/:id/rooms` | Its owner, admin | Add a room |
 | PUT | `/properties/rooms/:roomId` | Its owner, admin | Update a room |
 
@@ -142,7 +150,7 @@ There are 41 endpoints. "Optional" means the endpoint works without a token and 
 
 | Method | Path | Access | Purpose |
 | --- | --- | --- | --- |
-| POST | `/bookings` | Tenant | Request a room |
+| POST | `/bookings` | Tenant | Request a room. Checks the date, availability and the property's gender rule |
 | GET | `/bookings/me` | Tenant | Own bookings |
 | GET | `/bookings/owner` | Owner, admin | Bookings for the caller's own properties |
 | PATCH | `/bookings/:id/status` | See note | Approve, reject or cancel |
@@ -169,13 +177,15 @@ Every endpoint here requires the admin role.
 | GET | `/admin/kpis` | KPI figures. Formulas are in the [PRD](PRD.md#6-kpis-and-how-each-is-calculated) |
 | GET | `/admin/demand` | Occupancy and demand by city and room type |
 | GET | `/admin/users` | All users |
+| GET | `/admin/users/:id/document` | Download the uploaded ID |
 | PATCH | `/admin/users/:id/verify` | Set the ID verification status |
 | PATCH | `/admin/users/:id/status` | Activate or deactivate an account |
-| GET | `/admin/properties` | All properties, pending first |
+| GET | `/admin/properties` | All properties with rooms and amenities, pending first |
 | PATCH | `/admin/properties/:id/approval` | Approve, reject or return to pending |
 | GET | `/admin/amenities` | All amenities |
 | POST | `/admin/amenities` | Add an amenity |
 | DELETE | `/admin/amenities/:id` | Remove an amenity |
+| PATCH | `/admin/amenity-categories` | Rename a category, or merge it into another |
 | GET | `/admin/complaints` | All complaints |
 | PATCH | `/admin/complaints/:id` | Update status or admin notes |
 
@@ -186,13 +196,13 @@ Errors return a `message`. Some also return a `code` that the web app acts on, s
 | Status | Meaning |
 | --- | --- |
 | 400 | Missing or invalid input |
-| 401 | No token, a bad token or wrong sign-in details |
-| 403 | Wrong role, not the owner, or the account is deactivated or unverified |
+| 401 | No token, a bad token, a deactivated account or wrong sign-in details |
+| 403 | Wrong role, not the owner, a gender rule, or signing in to a deactivated or unverified account |
 | 404 | Not found |
-| 409 | Email already registered, or a duplicate booking request |
-| 413 | Request body over 100 KB |
+| 409 | Email already registered, a duplicate booking request or a duplicate amenity |
+| 413 | Request body over 100 KB, or an ID over 5 MB |
 | 429 | Too many requests |
-| 500 | Unexpected error, including some invalid values that the database rejects |
+| 500 | Unexpected error |
 | 502 | The verification email could not be sent on a resend |
 
 ## Environment variables
@@ -210,6 +220,7 @@ Read from `.env` at the project root. Variables already set in the shell or by t
 | `DATABASE_URL` | PostgreSQL connection string | Yes |
 | `JWT_SECRET` | Signs tokens and protects email codes. At least 32 random characters | Yes |
 | `JWT_EXPIRES_IN` | Token lifetime, `7d` by default | No |
+| `DOCUMENT_KEY` | Encrypts uploaded ID documents. At least 32 random characters, different from `JWT_SECRET`. Never change it later, or stored documents can no longer be opened | Yes |
 | `CLIENT_URL` | The web app's address, used for CORS and email links. One address, no trailing slash | Yes |
 | `BREVO_API_KEY` | Brevo key. When empty in development, emails are printed in the terminal | Yes |
 | `MAIL_FROM_EMAIL` | A sender verified in Brevo | Yes |
@@ -266,7 +277,7 @@ npm run db:seed -w apps/api
 npm test
 ```
 
-This runs Vitest with Supertest: 28 tests in 6 files, all passing. No database or `.env` file is needed.
+This runs Vitest with Supertest: 77 tests in 9 files, all passing. No database server or `.env` file is needed.
 
 | File | Covers | Tests |
 | --- | --- | --- |
@@ -275,9 +286,12 @@ This runs Vitest with Supertest: 28 tests in 6 files, all passing. No database o
 | `health.test.js` | Health endpoint | 1 |
 | `notifications.test.js` | Who is notified and the wording | 7 |
 | `otp.test.js` | Email codes | 5 |
+| `password.test.js` | Password reset and change | 26 |
+| `requirements.test.js` | Account access, listing review, filters, booking rules, ID documents, amenity categories, scoring | 16 |
+| `verification.test.js` | ID decision notifications | 7 |
 | `security.test.js` | Headers, bad input, production settings check | 8 |
 
-**Not covered by automated tests:** the web app, SQL queries, sign-in and booking endpoints, and role checks. There is no linting or continuous integration set up in the repository.
+**Not covered by automated tests:** the web app, the KPI queries and most sign-in routes. There is no linting or continuous integration set up in the repository.
 
 For this document, these were also run by hand against a local database: migrating and seeding twice, booking, approval, move-out, notifications, role refusals, the sign-in rate limit, and the production startup check.
 
@@ -286,14 +300,15 @@ For this document, these were also run by hand against a local database: migrati
 | Area | Measure |
 | --- | --- |
 | Passwords | Hashed with bcrypt (cost 10). Minimum 6 characters |
-| Sessions | Signed JSON Web Token, 7 days by default |
+| Sessions | Signed JSON Web Token, 7 days by default. The account is read on every request, so deactivating a user or changing their role takes effect at once |
+| ID documents | Encrypted with AES-256-GCM, checked by file content, downloadable by admins only |
 | Roles | Checked by the API on every protected route, with ownership checks for properties, rooms and bookings |
 | Sign-up | Admin accounts cannot be created through the API |
 | Email codes | 6 random digits, 10-minute life, 5 attempts, 60 seconds between codes. Stored as a keyed hash |
 | Account privacy | Sign-in gives the same answer for an unknown email and a wrong password. There are exceptions, listed under [Known limitations](#known-limitations) |
 | Browser access | CORS limited to `CLIENT_URL` |
 | HTTP headers | `helmet` defaults |
-| Input | 100 KB body limit, and SQL parameters for all user input |
+| Input | 100 KB body limit (5 MB for an ID upload), and SQL parameters for all user input |
 | Email content | User text is escaped before it goes into HTML email |
 | Errors | Internal details are hidden in production |
 | Settings | The API will not start in production with missing or weak settings |
@@ -307,11 +322,15 @@ For this document, these were also run by hand against a local database: migrati
 | Sign-ups | 10 in 60 minutes | Network address |
 | Code checks | 15 in 15 minutes | Network address |
 | Code resends | 5 in 15 minutes | Network address |
+| Password reset codes | 5 in 15 minutes, and 5 in 60 minutes per email | Network address, email |
+| Password reset attempts | 15 in 15 minutes | Network address |
+| Wrong current passwords | 10 in 15 minutes | User |
+| ID uploads | 10 in 15 minutes | User |
 | All API requests | 900 in 15 minutes | Network address |
 
 Counts are kept in the API's memory. They reset on restart and are not shared between several API instances.
 
-On 30 December 2026, `npm audit` reported 3 issues in development packages and none in the packages used in production.
+On 30 December 2026, `npm audit` reported no known issues.
 
 ## Deployment
 
@@ -371,11 +390,11 @@ Create a web service from the repository.
 | Start command | `npm start -w apps/api` |
 | Health check path | `/api/health` |
 
-Set these environment variables: `NODE_ENV` to `production`, `TRUST_PROXY` to `1`, `NODE_VERSION` to a version 22 or newer, plus `DATABASE_URL` (pooled), `JWT_SECRET`, `CLIENT_URL`, `BREVO_API_KEY` and `MAIL_FROM_EMAIL`. Render provides `PORT`.
+Set these environment variables: `NODE_ENV` to `production`, `TRUST_PROXY` to `1`, `NODE_VERSION` to a version 22 or newer, plus `DATABASE_URL` (pooled), `JWT_SECRET`, `DOCUMENT_KEY`, `CLIENT_URL`, `BREVO_API_KEY` and `MAIL_FROM_EMAIL`. Render provides `PORT`.
 
 `CLIENT_URL` is needed before the API will start. Use the address you expect from Vercel, and correct it in step 4 if it differs.
 
-Generate a new `JWT_SECRET` for production:
+Generate a new `JWT_SECRET` and a separate `DOCUMENT_KEY` for production, running this once for each:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
@@ -385,14 +404,7 @@ After deploying, confirm that rate limits count visitors separately. The right `
 
 ### 3. Web app on Vercel
 
-1. Add `apps/web/vercel.json`. It is **not in the repository yet**. Without it, refreshing a page such as `/spaces` returns a 404.
-
-   ```json
-   {
-     "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
-   }
-   ```
-
+1. `apps/web/vercel.json` is already in the repository. It sends every address to the app, so refreshing a page such as `/spaces` works.
 2. Import the repository and set the root directory to `apps/web`. The build command is `npm run build` and the output folder is `dist`.
 3. Set `VITE_API_URL` to the Render address followed by `/api`.
 4. For a review demo only, set `VITE_SHOW_DEMO_ACCOUNTS` to `true` to show the demo buttons.
@@ -410,14 +422,9 @@ Provider references: [Neon connection strings](https://neon.com/docs/connect/con
 
 ## Known limitations
 
-- There is no password reset or change-password feature.
-- `GET /properties/:id` returns unapproved properties to anyone who knows the number. They cannot be booked.
-- `GET /properties/:id` also returns the owner's phone number without sign-in, although the web app does not show it.
 - Names and lifestyle details of tenants are public, through roommate profiles and the current residents of a property.
 - Some replies reveal that an email is registered: sign-up for a confirmed account, sign-in for a deactivated account, and a repeated code request for an unconfirmed account.
-- The API does not compare the requested move-in date with the room's available-from date.
-- Tokens are not checked against the account's status. A deactivated user stays signed in until the token expires.
+- Changing or resetting a password does not end sessions that are already open.
 - Tokens are kept in `localStorage`, so a script injected into the page could read them.
-- Some invalid values, such as an unknown gender, return a 500 error instead of a 400.
 - Admin notes on complaints and owner notes on bookings can be sent to the API, but no page has a field for them.
 - Listings, users and complaints are returned in full, without paging.

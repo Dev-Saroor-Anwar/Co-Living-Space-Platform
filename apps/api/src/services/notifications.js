@@ -148,7 +148,7 @@ const verificationMessages = {
   rejected: {
     type: "id_rejected",
     title: "Your ID wasn't approved",
-    body: "An admin couldn't approve the ID you submitted. Check the link or reference, then submit it again under Profile Verification on your profile."
+    body: "An admin couldn't approve the ID you submitted. Upload a clear photo or PDF of it again under Profile Verification on your profile."
   }
 };
 
@@ -161,5 +161,28 @@ export async function notifyVerification(userId, status) {
     await notify({ userId, link: "/profile", ...message });
   } catch (err) {
     console.error(`Failed to create ${status} ID notification for user ${userId}: ${err.message}`);
+  }
+}
+
+// Tells an owner that an admin approved or rejected their listing.
+export async function notifyListingDecision(property) {
+  const { owner_id: userId, name, approval_status: status } = property;
+  const message = {
+    approved: {
+      type: "listing_approved",
+      title: `${name} is approved`,
+      body: "Your listing is live on Explore Spaces and tenants can request its rooms."
+    },
+    rejected: {
+      type: "listing_rejected",
+      title: `${name} wasn't approved`,
+      body: "An admin didn't approve this listing. Check its details in the Owner Portal, then save your changes to send it for review again."
+    }
+  }[status];
+  if (!message) return;
+  try {
+    await notify({ userId, link: "/owner", ...message });
+  } catch (err) {
+    console.error(`Failed to create ${status} notification for property ${property.id}: ${err.message}`);
   }
 }

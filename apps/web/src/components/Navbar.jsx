@@ -13,6 +13,7 @@ export function Navbar() {
   const navItems = [
     { label: "Explore Spaces", to: "/spaces" },
     { label: "Roommates", to: "/roommates" },
+    { label: "Resources", to: "/resources" },
     ...(user?.role === "tenant"
       ? [{ label: "My Bookings", to: "/bookings" }]
       : []),
@@ -42,7 +43,7 @@ export function Navbar() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-1 md:flex">
+        <nav className="hidden items-center gap-1 lg:flex">
           {navItems.map((item) => (
             <NavLink
               key={item.to}
@@ -63,7 +64,7 @@ export function Navbar() {
         <div className="flex items-center gap-2">
         {user && <NotificationBell />}
 
-        <div className="hidden items-center gap-2.5 md:flex">
+        <div className="hidden items-center gap-2.5 lg:flex">
           {user ? (
             <>
               <Link
@@ -100,7 +101,7 @@ export function Navbar() {
         <button
           type="button"
           onClick={() => setMobileOpen((prev) => !prev)}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 md:hidden"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 lg:hidden"
           aria-label="Toggle navigation"
         >
           {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
@@ -109,7 +110,7 @@ export function Navbar() {
       </div>
 
       {mobileOpen && (
-        <div className="border-t border-slate-200 bg-white px-4 py-4 md:hidden">
+        <div className="border-t border-slate-200 bg-white px-4 py-4 lg:hidden">
           <nav className="flex flex-col gap-1">
             {navItems.map((item) => (
               <NavLink

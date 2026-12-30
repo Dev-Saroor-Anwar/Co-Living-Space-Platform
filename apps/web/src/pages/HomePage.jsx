@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight, ShieldCheck, Sparkles, Users } from "lucide-react";
+import { apiRequest } from "../api";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -8,7 +10,7 @@ const heroCards = [
   {
     title: "Verified Spaces",
     description:
-      "Every shared room and apartment listing is reviewed for accurate rent, deposit, rules, and amenities.",
+      "An admin reviews every listing before it appears, with rent, deposit, rules, and amenities shown upfront.",
     to: "/spaces"
   },
   {
@@ -25,19 +27,24 @@ const heroCards = [
   }
 ];
 
-const roommateNodes = [
-  { name: "Ananya Verma", match: "94% match", tag: "Quiet & Early Bird" },
-  { name: "Rohan Mehta", match: "89% match", tag: "Remote Engineer" },
-  { name: "Sara Khan", match: "91% match", tag: "Grad Student" }
-];
-
-const sampleListings = [
-  { name: "Maple Residency", area: "Koramangala", price: "₹320/mo" },
-  { name: "Studio 42 Loft", area: "Indiranagar", price: "₹410/mo" },
-  { name: "Oakwood Shared Suite", area: "HSR Layout", price: "₹280/mo" }
+// The points behind the match score. Keep in step with apps/api/src/utils/compatibility.js.
+const matchFactors = [
+  { label: "Preferred city", points: 20 },
+  { label: "Budget", points: 20 },
+  { label: "Sleep schedule", points: 15 },
+  { label: "Cleanliness", points: 15 }
 ];
 
 export function HomePage() {
+  const [stats, setStats] = useState(null);
+  const [listings, setListings] = useState([]);
+
+  // Live figures. If they can't load, the page simply shows none.
+  useEffect(() => {
+    apiRequest("/properties/stats").then((data) => setStats(data.stats)).catch(() => {});
+    apiRequest("/properties").then((data) => setListings(data.properties.slice(0, 3))).catch(() => {});
+  }, []);
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8 space-y-16">
       {/* Hero Container */}
@@ -73,17 +80,19 @@ export function HomePage() {
             </div>
             <div className="sm:col-span-5 grid grid-cols-2 gap-3 text-left">
               <div className="rounded-2xl bg-white/10 p-3.5 backdrop-blur-sm border border-white/10">
-                <p className="text-xs text-slate-300">Avg. Match Score</p>
-                <p className="mt-1 text-2xl font-bold">92%</p>
+                <p className="text-xs text-slate-300">Open Beds</p>
+                <p className="mt-1 text-2xl font-bold">{stats?.open_beds ?? "–"}</p>
               </div>
               <div className="rounded-2xl bg-white/10 p-3.5 backdrop-blur-sm border border-white/10">
-                <p className="text-xs text-slate-300">Verified Owners</p>
-                <p className="mt-1 text-2xl font-bold">100%</p>
+                <p className="text-xs text-slate-300">Verified Hosts</p>
+                <p className="mt-1 text-2xl font-bold">{stats?.verified_hosts ?? "–"}</p>
               </div>
               <div className="col-span-2 rounded-2xl bg-white/10 p-3.5 backdrop-blur-sm border border-white/10 flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-slate-300">Active Shared Rooms</p>
-                  <p className="text-sm font-semibold">Move-in ready this week</p>
+                  <p className="text-xs text-slate-300">Approved Listings</p>
+                  <p className="text-sm font-semibold">
+                    {stats ? `${stats.listings} across ${stats.cities} ${stats.cities === 1 ? "city" : "cities"}` : "–"}
+                  </p>
                 </div>
                 <ShieldCheck className="h-5 w-5 text-emerald-300" />
               </div>
@@ -146,25 +155,11 @@ export function HomePage() {
                 tenant profiles in one clean interface.
               </p>
             </div>
-            <div className="mt-6 rounded-2xl border border-slate-100 bg-slate-50 p-4 space-y-3">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-slate-700">Occupancy Rate</span>
-                <span className="font-semibold text-indigo-600">88%</span>
-              </div>
-              <div className="h-2 w-full rounded-full bg-slate-200 overflow-hidden">
-                <div className="h-full w-[88%] rounded-full bg-gradient-to-r from-indigo-500 to-purple-500" />
-              </div>
-              <div className="grid grid-cols-2 gap-2 pt-1 text-[11px] text-slate-600">
-                <div className="rounded-xl bg-white p-2.5 border border-slate-100">
-                  <p>Pending Requests</p>
-                  <p className="mt-0.5 text-sm font-bold text-slate-900">12</p>
-                </div>
-                <div className="rounded-xl bg-white p-2.5 border border-slate-100">
-                  <p>Verified Profiles</p>
-                  <p className="mt-0.5 text-sm font-bold text-slate-900">96%</p>
-                </div>
-              </div>
-            </div>
+            <ul className="mt-6 space-y-2 rounded-2xl border border-slate-100 bg-slate-50 p-4 text-xs font-medium text-slate-700">
+              <li>Tenants: requests, approvals and move-in dates</li>
+              <li>Owners: listings, rooms and current tenants</li>
+              <li>Admins: approvals, ID checks and occupancy</li>
+            </ul>
           </Card>
 
           {/* Dark Card: Compatible Roommates */}
@@ -180,17 +175,14 @@ export function HomePage() {
               </p>
             </div>
             <div className="mt-6 space-y-2.5">
-              {roommateNodes.map((person) => (
+              {matchFactors.map((factor) => (
                 <div
-                  key={person.name}
+                  key={factor.label}
                   className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/5 px-3.5 py-2.5"
                 >
-                  <div>
-                    <p className="text-xs font-medium text-white">{person.name}</p>
-                    <p className="text-[11px] text-slate-300">{person.tag}</p>
-                  </div>
+                  <p className="text-xs font-medium text-white">{factor.label}</p>
                   <span className="rounded-full bg-indigo-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-300">
-                    {person.match}
+                    {factor.points} points
                   </span>
                 </div>
               ))}
@@ -217,26 +209,14 @@ export function HomePage() {
               </div>
             </div>
 
-            <div className="flex-1 space-y-2.5">
-              <div className="rounded-2xl bg-white/90 p-3.5 shadow-xs border border-white">
-                <div className="flex items-center justify-between text-xs font-medium text-slate-800">
-                  <span>Lifestyle Match Score</span>
-                  <span className="text-emerald-600 font-semibold">94 / 100</span>
-                </div>
-                <div className="mt-2 h-2 rounded-full bg-slate-100 overflow-hidden">
-                  <div className="h-full w-[94%] rounded-full bg-emerald-500" />
-                </div>
-              </div>
-              <div className="rounded-2xl bg-white/90 p-3.5 shadow-xs border border-white">
-                <div className="flex items-center justify-between text-xs font-medium text-slate-800">
-                  <span>Profile Verification</span>
-                  <span className="text-indigo-600 font-semibold">ID Checked</span>
-                </div>
-                <div className="mt-2 h-2 rounded-full bg-slate-100 overflow-hidden">
-                  <div className="h-full w-full rounded-full bg-indigo-500" />
-                </div>
-              </div>
-            </div>
+            <ul className="flex-1 space-y-2.5 text-xs font-medium text-slate-800">
+              {["An admin reviews each listing", "Hosts and tenants can verify their ID", "Match scores come with reasons"].map((line) => (
+                <li key={line} className="flex items-center gap-2 rounded-2xl border border-white bg-white/90 p-3.5 shadow-xs">
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
+                  {line}
+                </li>
+              ))}
+            </ul>
           </Card>
         </div>
 
@@ -245,7 +225,7 @@ export function HomePage() {
           <div className="text-center space-y-2">
             <Badge tone="neutral">Curated</Badge>
             <h3 className="text-2xl font-bold tracking-tight text-slate-950">
-              Verified homes. Smarter living.
+              Reviewed homes. Smarter living.
             </h3>
             <p className="text-xs leading-relaxed text-slate-600">
               Clear pricing, transparent deposits, and community rules upfront
@@ -254,21 +234,22 @@ export function HomePage() {
           </div>
 
           <div className="mt-6 space-y-3">
-            {sampleListings.map((listing) => (
-              <div
-                key={listing.name}
-                className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs"
+            {listings.map((listing) => (
+              <Link
+                key={listing.id}
+                to={`/spaces/${listing.id}`}
+                className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs hover:border-slate-300"
               >
                 <div>
-                  <p className="text-sm font-semibold text-slate-900">
-                    {listing.name}
-                  </p>
-                  <p className="text-xs text-slate-600">{listing.area}</p>
+                  <p className="text-sm font-semibold text-slate-900">{listing.name}</p>
+                  <p className="text-xs text-slate-600">{listing.city}</p>
                 </div>
-                <span className="rounded-full bg-slate-950 px-3 py-1 text-xs font-semibold text-white">
-                  {listing.price}
-                </span>
-              </div>
+                {listing.starting_rent > 0 && (
+                  <span className="shrink-0 rounded-full bg-slate-950 px-3 py-1 text-xs font-semibold text-white">
+                    ₹{listing.starting_rent}/mo
+                  </span>
+                )}
+              </Link>
             ))}
           </div>
 

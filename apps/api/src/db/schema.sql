@@ -54,8 +54,8 @@ CREATE TABLE IF NOT EXISTS password_reset_codes (
 CREATE TABLE IF NOT EXISTS roommate_preferences (
   id SERIAL PRIMARY KEY,
   user_id INTEGER UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  budget_min INTEGER NOT NULL DEFAULT 150,
-  budget_max INTEGER NOT NULL DEFAULT 600,
+  budget_min INTEGER NOT NULL DEFAULT 5000,
+  budget_max INTEGER NOT NULL DEFAULT 20000,
   preferred_city VARCHAR(100),
   preferred_room_type VARCHAR(20) NOT NULL DEFAULT 'any'
     CHECK (preferred_room_type IN ('shared', 'private', 'any')),
@@ -160,6 +160,22 @@ ALTER TABLE bookings ADD COLUMN IF NOT EXISTS moved_out_on DATE;
 ALTER TABLE bookings DROP CONSTRAINT IF EXISTS bookings_status_check;
 ALTER TABLE bookings ADD CONSTRAINT bookings_status_check
   CHECK (status IN ('pending', 'approved', 'rejected', 'cancelled', 'completed'));
+
+-- Budgets are monthly rupees. The first defaults (150 to 600) were far below
+-- real rents, so move the default and every row still holding it untouched.
+ALTER TABLE roommate_preferences ALTER COLUMN budget_min SET DEFAULT 5000;
+ALTER TABLE roommate_preferences ALTER COLUMN budget_max SET DEFAULT 20000;
+UPDATE roommate_preferences SET budget_min = 5000, budget_max = 20000
+  WHERE budget_min = 150 AND budget_max = 600;
+
+-- ID documents for verification, one per user, encrypted by the API. Kept out
+-- of users so that no ordinary query can return one by accident.
+CREATE TABLE IF NOT EXISTS id_documents (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  mime_type VARCHAR(40) NOT NULL,
+  content BYTEA NOT NULL,
+  uploaded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
 -- Indexes for the lookups every page makes (listings, room details,
 -- bookings per tenant/room, owner dashboards).

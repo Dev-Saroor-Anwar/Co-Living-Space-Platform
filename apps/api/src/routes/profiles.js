@@ -1,14 +1,17 @@
-import { Router } from "express";
+import express, { Router } from "express";
 import pool from "../db/pool.js";
 import { authenticate, optionalAuth } from "../middleware/auth.js";
+import { uploadLimiter } from "../middleware/rateLimits.js";
 import { calculateCompatibility } from "../utils/compatibility.js";
+import { documentType, encryptDocument } from "../utils/documents.js";
 
 const router = Router();
 
 router.get("/me", authenticate, async (req, res, next) => {
   try {
     const userRes = await pool.query(
-      `SELECT id, name, email, role, phone, gender, occupation, bio, verification_status, id_document_url, created_at
+      `SELECT id, name, email, role, phone, gender, occupation, bio, verification_status, created_at,
+              (SELECT uploaded_at FROM id_documents d WHERE d.user_id = users.id) AS id_uploaded_at
        FROM users
        WHERE id = $1`,
       [req.user.id]
@@ -51,8 +54,8 @@ router.put("/me", authenticate, async (req, res, next) => {
 router.put("/preferences", authenticate, async (req, res, next) => {
   try {
     const {
-      budget_min = 150,
-      budget_max = 600,
+      budget_min = 5000,
+      budget_max = 20000,
       preferred_city = "",
       preferred_room_type = "any",
       gender_preference = "any",
@@ -63,6 +66,10 @@ router.put("/preferences", authenticate, async (req, res, next) => {
       work_from_home = false,
       guests_policy = "occasional"
     } = req.body;
+
+    if (Number(budget_min) > Number(budget_max)) {
+      return res.status(400).json({ message: "Min budget can't be higher than max budget" });
+    }
 
     const result = await pool.query(
       `INSERT INTO roommate_preferences
@@ -104,27 +111,41 @@ router.put("/preferences", authenticate, async (req, res, next) => {
   }
 });
 
-router.post("/verify", authenticate, async (req, res, next) => {
-  try {
-    const { id_document_url } = req.body;
-    if (!id_document_url) {
-      return res.status(400).json({ message: "Document reference or URL is required" });
+router.post(
+  "/verify",
+  authenticate,
+  uploadLimiter,
+  express.raw({ type: ["application/pdf", "image/jpeg", "image/png"], limit: "5mb" }),
+  async (req, res, next) => {
+    try {
+      const mimeType = documentType(req.body);
+      if (!mimeType) {
+        return res.status(400).json({ message: "Upload your ID as a JPG, PNG or PDF file" });
+      }
+
+      // One statement, so the document and the pending status are saved together.
+      const result = await pool.query(
+        `WITH doc AS (
+           INSERT INTO id_documents (user_id, mime_type, content)
+           VALUES ($1, $2, $3)
+           ON CONFLICT (user_id) DO UPDATE
+             SET mime_type = EXCLUDED.mime_type, content = EXCLUDED.content, uploaded_at = NOW()
+           RETURNING user_id
+         )
+         UPDATE users u
+         SET verification_status = 'pending', id_document_url = NULL
+         FROM doc
+         WHERE u.id = doc.user_id
+         RETURNING u.id, u.name, u.verification_status`,
+        [req.user.id, mimeType, encryptDocument(req.body)]
+      );
+
+      return res.json({ user: result.rows[0] });
+    } catch (err) {
+      return next(err);
     }
-
-    const result = await pool.query(
-      `UPDATE users
-       SET id_document_url = $1,
-           verification_status = 'pending'
-       WHERE id = $2
-       RETURNING id, name, verification_status, id_document_url`,
-      [id_document_url.trim(), req.user.id]
-    );
-
-    return res.json({ user: result.rows[0] });
-  } catch (err) {
-    return next(err);
   }
-});
+);
 
 router.get("/roommates", optionalAuth, async (req, res, next) => {
   try {
@@ -133,7 +154,8 @@ router.get("/roommates", optionalAuth, async (req, res, next) => {
     let myPrefs = null;
     if (req.user) {
       const prefRes = await pool.query(
-        "SELECT * FROM roommate_preferences WHERE user_id = $1",
+        `SELECT rp.*, u.gender FROM roommate_preferences rp
+         JOIN users u ON u.id = rp.user_id WHERE rp.user_id = $1`,
         [req.user.id]
       );
       myPrefs = prefRes.rows[0] || null;

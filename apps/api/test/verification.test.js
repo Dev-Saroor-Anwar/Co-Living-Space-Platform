@@ -31,6 +31,9 @@ function fakeDatabase({ previousStatus, failNotifications = false }) {
         ]
       };
     }
+    if (sql.includes("SELECT role, is_active")) {
+      return { rows: [{ role: "admin", is_active: true }] };
+    }
     if (sql.includes("SELECT name, email, is_active")) {
       return { rows: [{ name: "Asha", email: "asha@coliving-mail.in", is_active: true }] };
     }

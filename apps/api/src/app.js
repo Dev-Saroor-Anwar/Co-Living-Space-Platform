@@ -12,6 +12,10 @@ import notificationRoutes from "./routes/notifications.js";
 
 const app = express();
 
+// PostgreSQL errors caused by a bad value in the request, not by a server fault:
+// wrong type, out of range, too long, bad date, failed CHECK, unknown reference.
+const BAD_VALUE_CODES = new Set(["22P02", "22003", "22001", "22007", "22008", "23502", "23503", "23514"]);
+
 // Behind a hosting proxy (Render, Railway, Vercel) set TRUST_PROXY=1 so rate
 // limits see each visitor's real address instead of the proxy's.
 app.set("trust proxy", Number(process.env.TRUST_PROXY) || 0);
@@ -55,6 +59,9 @@ app.use((err, req, res, next) => {
   }
   if (err.type === "entity.too.large") {
     return res.status(413).json({ message: "Request body is too large" });
+  }
+  if (BAD_VALUE_CODES.has(err.code)) {
+    return res.status(400).json({ message: "One of the values isn't valid. Check them and try again." });
   }
 
   const status = err.status || err.statusCode || 500;
